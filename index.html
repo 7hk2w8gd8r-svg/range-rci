@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <title>レンジ足 RCIチャート</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -11,203 +11,215 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0e1116">
 <style>
-:root{--bg:#0e1116;--panel:#161b22;--line:#2a313c;--ink:#e6edf3;--mute:#8b96a5;--up:#26a69a;--dn:#ef5350;--acc:#f0b90b}
+:root{--bg:#0e1116;--panel:#131820;--line:#262d38;--ink:#e6edf3;--mute:#8b96a5;--acc:#f0b90b}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
-header{padding-top:max(10px,env(safe-area-inset-top))!important;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
-h1{font-size:15px;margin:0;font-weight:600}
-.px{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
-.vals{display:flex;flex-wrap:wrap;gap:4px 12px;font-variant-numeric:tabular-nums;color:var(--mute)}
-.vals b{color:var(--ink);font-weight:600}
-.st{font-size:12px;color:var(--mute);margin-left:auto}
-.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
-.bar button,.bar input,.bar select{height:36px;border-radius:6px;border:1px solid var(--line);background:#0b0f14;color:var(--ink);font-size:16px;padding:0 10px}
-.bar button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
-.bar label{color:var(--mute);font-size:12px;display:flex;align-items:center;gap:4px}
-.bar input{width:84px}
-#gear{margin-left:auto}
-#cfg{display:none;padding:8px 12px;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:baseline;gap:8px;padding:6px 10px 4px}
+#ttl{font-weight:700;font-size:14px}
+#px{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+#chg{font-size:12px;font-variant-numeric:tabular-nums}
+#st{margin-left:auto;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.row{display:flex;gap:6px;padding:4px 10px 6px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);flex:none}
+.row::-webkit-scrollbar{display:none}
+.row button,.row input{flex:none;height:32px;border-radius:6px;border:1px solid var(--line);background:#0b0f14;color:var(--ink);font-size:16px;padding:0 10px}
+.row button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
+.row input{width:76px}
+#cfg{display:none;flex-wrap:wrap;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
 #cfg.open{display:flex}
-#main{height:58vh;min-height:300px}
-#sub{height:28vh;min-height:170px;border-top:1px solid var(--line)}
-.lg{display:flex;gap:12px;font-size:12px;padding:4px 12px;color:var(--mute)}
-.lg i{display:inline-block;width:10px;height:3px;vertical-align:middle;margin-right:4px}
-.note{font-size:11px;color:var(--mute);padding:6px 12px 14px}
+#cfg label{color:var(--mute);font-size:12px;display:flex;align-items:center;gap:4px}
+#cfg input{height:34px;width:64px;border-radius:6px;border:1px solid var(--line);background:#0b0f14;color:var(--ink);font-size:16px;padding:0 8px}
+#cfg button{height:34px;border-radius:6px;border:0;background:var(--acc);color:#111;font-weight:700;font-size:15px;padding:0 14px}
+#charts{flex:1;display:flex;flex-direction:column;min-height:0}
+.pane{position:relative;min-height:0}
+#main{flex:64}#sub{flex:36;border-top:1px solid var(--line)}
+.lg{position:absolute;left:8px;top:4px;z-index:3;pointer-events:none;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;text-shadow:0 0 3px var(--bg)}
+.lg b{font-weight:600}
 </style>
 </head>
 <body>
-<header>
-  <h1 id="ttl">BTCUSDT レンジ足</h1>
-  <span class="px" id="px">—</span>
-  <span class="vals">EMA<span id="lE">12</span> <b id="vE">—</b> RCI<span id="l1">9</span> <b id="v1">—</b> RCI<span id="l2">26</span> <b id="v2">—</b> RCI<span id="l3">52</span> <b id="v3">—</b></span>
-  <span class="st" id="st">読み込み中…</span>
-</header>
-<div class="bar" id="presets">
-  <label>値幅</label>
-  <input id="rng" type="number" inputmode="decimal" min="0.0001" step="any">
-  <button id="gear" aria-label="設定">設定</button>
-</div>
-<div class="bar" id="cfg">
-  <label>銘柄 <input id="sym" style="width:120px"></label>
-  <label>履歴(日) <input id="days" type="number" min="1" max="14"></label>
-  <label>EMA <input id="pE" type="number" min="2"></label>
-  <label>RCI短 <input id="p1" type="number" min="3"></label>
-  <label>RCI中 <input id="p2" type="number" min="3"></label>
-  <label>RCI長 <input id="p3" type="number" min="3"></label>
-  <label>プリセット <input id="pre" style="width:200px" placeholder="50,100,200,500"></label>
+<header><span id="ttl">BTCUSDT</span><span id="px">—</span><span id="chg"></span><span id="st">読み込み中…</span></header>
+<div class="row" id="presets"><input id="rng" type="number" inputmode="decimal" step="any" aria-label="値幅"><button id="gear">設定</button></div>
+<div id="cfg">
+  <label>銘柄 <input id="sym" style="width:110px"></label>
+  <label>EMA <input id="pE" type="number"></label>
+  <label>RCI <input id="p1" type="number"></label>
+  <label><input id="p2" type="number"></label>
+  <label><input id="p3" type="number"></label>
+  <label>最低本数 <input id="minBars" type="number"></label>
+  <label>プリセット <input id="pre" style="width:190px"></label>
   <button id="apply">適用して保存</button>
 </div>
-<div id="main"></div>
-<div class="lg"><span><i style="background:#ff4d6d"></i>RCI短</span><span><i style="background:#4dabf7"></i>RCI中</span><span><i style="background:#ffd43b"></i>RCI長</span><span>±80ライン</span></div>
-<div id="sub"></div>
-<p class="note">データ：Binance公開API。過去分は1分足から復元(近似)、起動後は約定ごとにリアルタイム更新。設定はこのブラウザに保存されます。投資判断はご自身で。</p>
+<div id="charts">
+  <div class="pane" id="main"><div class="lg" id="lgM"></div></div>
+  <div class="pane" id="sub"><div class="lg" id="lgS"></div></div>
+</div>
 
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 {
-const DEF={sym:'BTCUSDT',rng:2000,days:3,pE:12,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000]};
+const DEF={sym:'BTCUSDT',rng:2000,pE:12,p1:9,p2:26,p3:52,minBars:400,pre:[100,500,1000,2000,3000,5000]};
 let S={...DEF};
-try{const j=JSON.parse(localStorage.getItem('rangeRci')||'null');if(j){if(String(j.pre)==='500,1000,2000,3000,5000')j.pre=DEF.pre;S={...DEF,...j};}}catch(e){}
+try{const j=JSON.parse(localStorage.getItem('rangeRci')||'null');if(j){if(String(j.pre)==='500,1000,2000,3000,5000')j.pre=DEF.pre;delete j.days;S={...DEF,...j};}}catch(e){}
 const save=()=>{try{localStorage.setItem('rangeRci',JSON.stringify(S));}catch(e){}};
 const $=id=>document.getElementById(id);
 const st=t=>$('st').textContent=t;
+const C1='#ff5c5c',C2='#5b8cff',C3='#4caf50',CE='#f0b90b';
 
 // ---------- indicators ----------
 function rciAt(c,i,n){
   if(i<n-1)return null;
-  const w=c.slice(i-n+1,i+1); // oldest..newest
-  const idx=w.map((v,k)=>k).sort((a,b)=>w[b]-w[a]); // price rank desc
+  const w=c.slice(i-n+1,i+1);
+  const idx=w.map((v,k)=>k).sort((a,b)=>w[b]-w[a]);
   const pr=new Array(n);let k=0;
   while(k<n){let j=k;while(j+1<n&&w[idx[j+1]]===w[idx[k]])j++;const r=(k+j)/2+1;for(let m=k;m<=j;m++)pr[idx[m]]=r;k=j+1;}
-  let d=0;for(let m=0;m<n;m++){const dr=n-m;d+=(dr-pr[m])**2;}
+  let d=0;for(let m=0;m<n;m++){d+=((n-m)-pr[m])**2;}
   return (1-6*d/(n*(n*n-1)))*100;
 }
 
-// ---------- range bar builder ----------
+// ---------- range bars ----------
 let bars=[],cur=null,R=S.rng;
 function feed(p,t){
   if(!cur){cur={o:p,h:p,l:p,c:p,t};return;}
-  for(let g=0;g<100000;g++){
+  for(let g=0;g<200000;g++){
     if(p>cur.l+R){const top=cur.l+R;cur.h=top;cur.c=top;bars.push(cur);cur={o:top,h:top,l:top,c:top,t};}
     else if(p<cur.h-R){const bot=cur.h-R;cur.l=bot;cur.c=bot;bars.push(cur);cur={o:bot,h:bot,l:bot,c:bot,t};}
     else{if(p>cur.h)cur.h=p;if(p<cur.l)cur.l=p;cur.c=p;cur.t=t;break;}
   }
 }
-function feedKline(k){ // [openTime,o,h,l,c]
+let IVms=60000;
+function feedKline(k){
   const t=k[0],o=+k[1],h=+k[2],l=+k[3],c=+k[4];
   feed(o,t);
   if(c>=o){feed(l,t);feed(h,t);}else{feed(h,t);feed(l,t);}
-  feed(c,t+59999);
+  feed(c,t+IVms-1);
 }
+function build(kl){bars=[];cur=null;kl.forEach(feedKline);return bars.length;}
 
 // ---------- charts ----------
 const LW=window.LightweightCharts;
-const fmtT=ms=>{const d=new Date(ms);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
 const all=()=>cur?bars.concat([cur]):bars;
-const tOf=i=>{const a=all();return a[i]?fmtT(a[i].t):'';};
-const base={layout:{background:{color:'#0e1116'},textColor:'#8b96a5'},grid:{vertLines:{color:'#1b2129'},horzLines:{color:'#1b2129'}},
-  rightPriceScale:{borderColor:'#2a313c'},crosshair:{mode:0},
-  timeScale:{borderColor:'#2a313c',tickMarkFormatter:t=>tOf(t-1)},localization:{timeFormatter:t=>tOf(t-1)}};
-const mc=LW.createChart($('main'),{...base,autoSize:true});
-const sc=LW.createChart($('sub'),{...base,autoSize:true,rightPriceScale:{borderColor:'#2a313c',autoScale:false}});
+const p2=n=>String(n).padStart(2,'0');
+const fmtT=ms=>{const d=new Date(ms);return `${d.getMonth()+1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;};
+const fmtTick=ms=>{const d=new Date(ms);return d.getHours()===0&&d.getMinutes()<30?`${d.getMonth()+1}/${d.getDate()}`:`${d.getDate()}日${p2(d.getHours())}時`;};
+const tOf=(i,f)=>{const a=all();return a[i]?f(a[i].t):'';};
+const opt=(showTime)=>({autoSize:true,
+  layout:{background:{color:'#0e1116'},textColor:'#8b96a5',fontSize:11},
+  grid:{vertLines:{color:'#1a2029'},horzLines:{color:'#1a2029'}},
+  rightPriceScale:{borderColor:'#262d38',minimumWidth:64},
+  crosshair:{mode:0},
+  timeScale:{borderColor:'#262d38',visible:showTime,rightOffset:4,barSpacing:6,tickMarkFormatter:t=>tOf(t-1,fmtTick)},
+  localization:{timeFormatter:t=>tOf(t-1,fmtT)},
+  handleScale:{axisPressedMouseMove:{time:true,price:true}}});
+const mc=LW.createChart($('main'),opt(false));
+const sc=LW.createChart($('sub'),opt(true));
 const cs=mc.addCandlestickSeries({upColor:'#26a69a',downColor:'#ef5350',borderVisible:false,wickUpColor:'#26a69a',wickDownColor:'#ef5350'});
-const es=mc.addLineSeries({color:'#f0b90b',lineWidth:2,priceLineVisible:false,lastValueVisible:false});
-const r1=sc.addLineSeries({color:'#ff4d6d',lineWidth:2,priceLineVisible:false,autoscaleInfoProvider:()=>({priceRange:{minValue:-100,maxValue:100}})});
-const r2=sc.addLineSeries({color:'#4dabf7',lineWidth:2,priceLineVisible:false});
-const r3=sc.addLineSeries({color:'#ffd43b',lineWidth:2,priceLineVisible:false});
-[80,0,-80].forEach(v=>r1.createPriceLine({price:v,color:v?'#5c6773':'#3a424d',lineWidth:1,lineStyle:2,axisLabelVisible:false}));
+const es=mc.addLineSeries({color:CE,lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+const fix={autoscaleInfoProvider:()=>({priceRange:{minValue:-100,maxValue:100}})};
+const ln=c=>sc.addLineSeries({color:c,lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,...fix});
+const r1=ln(C1),r2=ln(C2),r3=ln(C3);
+[80,-80].forEach(v=>r1.createPriceLine({price:v,color:'#6b7480',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''}));
+r1.createPriceLine({price:0,color:'#2d3440',lineWidth:1,lineStyle:0,axisLabelVisible:false});
 let syncing=false;
 const sync=(a,b)=>a.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(syncing||!r)return;syncing=true;b.timeScale().setVisibleLogicalRange(r);syncing=false;});
 sync(mc,sc);sync(sc,mc);
 
-let ema=[];
-function recalcAll(){
+let ema=[],shown=0,lastDraw=0,dayOpen=null;
+const dp=()=>{const p=cur?cur.c:1;return p<1?5:p<10?4:p<1000?2:1;};
+function setPrecision(){const d=dp();cs.applyOptions({priceFormat:{type:'price',precision:d,minMove:1/10**d}});es.applyOptions({priceFormat:{type:'price',precision:d,minMove:1/10**d}});}
+function recalcAll(keepView){
   const a=all(),c=a.map(b=>b.c),k=2/(S.pE+1);ema=[];
   c.forEach((v,i)=>ema.push(i?v*k+ema[i-1]*(1-k):v));
+  const vr=keepView?mc.timeScale().getVisibleLogicalRange():null;
   cs.setData(a.map((b,i)=>({time:i+1,open:b.o,high:b.h,low:b.l,close:b.c})));
   es.setData(ema.map((v,i)=>({time:i+1,value:v})));
   [[r1,S.p1],[r2,S.p2],[r3,S.p3]].forEach(([s,n])=>s.setData(c.map((v,i)=>{const r=rciAt(c,i,n);return r==null?{time:i+1}:{time:i+1,value:r};})));
-  shown=a.length;head();
+  if(vr){const sh=a.length-shown;mc.timeScale().setVisibleLogicalRange({from:vr.from+sh,to:vr.to+sh});}
+  shown=a.length;legend();
 }
-let shown=0,lastDraw=0;
+function showRecent(){const n=all().length;const w=Math.max(40,Math.round($('main').clientWidth/6));mc.timeScale().setVisibleLogicalRange({from:n-w,to:n+4});}
 function updLast(){
   const a=all();
-  if(a.length!==shown){recalcAll();return;} // new bar closed → full redraw (cheap enough)
-  const now=Date.now();if(now-lastDraw<250)return;lastDraw=now;
+  if(a.length!==shown){recalcAll(true);return;}
+  const now=Date.now();if(now-lastDraw<200)return;lastDraw=now;
   const i=a.length-1,b=a[i],c=a.map(x=>x.c),k=2/(S.pE+1);
   ema[i]=i?b.c*k+ema[i-1]*(1-k):b.c;
   cs.update({time:i+1,open:b.o,high:b.h,low:b.l,close:b.c});
   es.update({time:i+1,value:ema[i]});
   [[r1,S.p1],[r2,S.p2],[r3,S.p3]].forEach(([s,n])=>{const r=rciAt(c,i,n);if(r!=null)s.update({time:i+1,value:r});});
-  head();
+  legend();
 }
-function head(){
-  const a=all();if(!a.length)return;const i=a.length-1,c=a.map(x=>x.c);
-  const dp=R<1?4:R<10?2:1;
-  $('px').textContent=a[i].c.toLocaleString('ja-JP',{maximumFractionDigits:dp});
-  $('vE').textContent=ema[i]?ema[i].toLocaleString('ja-JP',{maximumFractionDigits:dp}):'—';
-  [[ 'v1',S.p1],['v2',S.p2],['v3',S.p3]].forEach(([id,n])=>{const r=rciAt(c,i,n);const el=$(id);el.textContent=r==null?'—':r.toFixed(1);el.style.color=r==null?'':r>=80?'#ef5350':r<=-80?'#26a69a':'';});
+const fnum=v=>v==null?'—':v.toLocaleString('ja-JP',{minimumFractionDigits:dp(),maximumFractionDigits:dp()});
+function legend(i){
+  const a=all();if(!a.length)return;if(i==null||i<0||i>=a.length)i=a.length-1;
+  const c=a.map(x=>x.c),b=a[i];
+  $('lgM').innerHTML=`<span style="color:#cfd6de">${S.sym} ${S.rng}R</span>　O<b>${fnum(b.o)}</b> H<b>${fnum(b.h)}</b> L<b>${fnum(b.l)}</b> C<b>${fnum(b.c)}</b><br><span style="color:${CE}">EMA ${S.pE} <b>${fnum(ema[i])}</b></span>`;
+  const rv=n=>{const r=rciAt(c,i,n);return r==null?'—':r.toFixed(1);};
+  $('lgS').innerHTML=`RCI3lines ${S.p1} ${S.p2} ${S.p3}　<b style="color:${C1}">${rv(S.p1)}</b> <b style="color:${C2}">${rv(S.p2)}</b> <b style="color:${C3}">${rv(S.p3)}</b>`;
+  const last=a[a.length-1].c;$('px').textContent=fnum(last);
+  if(dayOpen){const ch=(last/dayOpen-1)*100;$('chg').textContent=(ch>=0?'+':'')+ch.toFixed(2)+'%';$('chg').style.color=ch>=0?'#26a69a':'#ef5350';$('px').style.color=ch>=0?'#26a69a':'#ef5350';}
 }
+const onMove=p=>{legend(p&&p.time?p.time-1:null);};
+mc.subscribeCrosshairMove(onMove);sc.subscribeCrosshairMove(onMove);
 
 // ---------- data ----------
 const REST=['https://data-api.binance.vision','https://api.binance.com'];
 const WSS=['wss://data-stream.binance.vision/ws/','wss://stream.binance.com:9443/ws/'];
 async function getJSON(path){
-  let err;for(const h of REST){try{const r=await fetch(h+path);if(r.ok)return await r.json();err=r.status;}catch(e){err=e;}}
+  let err;for(const h of REST){try{const r=await fetch(h+path);if(r.ok)return await r.json();err='HTTP '+r.status;}catch(e){err=e.message;}}
   throw new Error('API接続失敗 '+err);
 }
-let klines=[],ws=null,gen=0,lastT=0;
-async function loadHistory(){
-  const my=++gen;klines=[];
-  const need=Math.min(14,Math.max(1,S.days))*1440;let end=Date.now();
-  while(klines.length<need){
-    st(`履歴取得中… ${Math.round(klines.length/need*100)}%`);
-    const k=await getJSON(`/api/v3/klines?symbol=${encodeURIComponent(S.sym)}&interval=1m&limit=1000&endTime=${end}`);
-    if(my!==gen)return false;if(!k.length)break;
-    klines=k.concat(klines);end=k[0][0]-1;if(k.length<1000)break;
-  }
-  return true;
-}
-function rebuild(){
-  R=+S.rng;bars=[];cur=null;
-  klines.slice(0,-1).forEach(feedKline); // last (open) minute is replaced by live trades
-  lastT=klines.length?klines[klines.length-1][0]:0;
-  recalcAll();mc.timeScale().scrollToRealTime();
-}
-function connect(idx=0){
-  if(ws){ws.onclose=null;ws.close();}
-  const my=gen;
-  ws=new WebSocket(WSS[idx]+S.sym.toLowerCase()+'@aggTrade');
-  ws.onopen=()=>st('● リアルタイム');
-  ws.onmessage=e=>{if(my!==gen)return;const d=JSON.parse(e.data);if(d.T<lastT)return;feed(+d.p,d.T);updLast();};
-  ws.onerror=()=>{};
-  ws.onclose=()=>{if(my!==gen)return;st('再接続中…');setTimeout(()=>connect((idx+1)%WSS.length),3000);};
-}
+const IVS=[['1m',60e3],['5m',3e5],['15m',9e5],['1h',36e5],['4h',144e5]];
+function pickIv(price){const r=S.rng/price;return r>=0.08?IVS[4]:r>=0.025?IVS[3]:r>=0.008?IVS[2]:r>=0.003?IVS[1]:IVS[0];}
+const cache={};let ws=null,gen=0,price=0;
 async function start(){
-  $('ttl').textContent=S.sym+' レンジ足';
-  ['E','1','2','3'].forEach(x=>$('l'+x).textContent=S['p'+x]);
-  try{if(await loadHistory()){rebuild();connect();}}catch(e){st('⚠ '+e.message+'（通信制限のあるページ内では動きません。ブラウザで直接開いてください）');}
+  const my=++gen;if(ws){ws.onclose=null;try{ws.close();}catch(e){}ws=null;}
+  $('ttl').textContent=S.sym;R=+S.rng;
+  try{
+    const tk=await getJSON(`/api/v3/ticker/24hr?symbol=${encodeURIComponent(S.sym)}`);if(my!==gen)return;
+    price=+tk.lastPrice;dayOpen=+tk.openPrice;
+    const [iv,ms]=pickIv(price);IVms=ms;
+    const key=S.sym+'|'+iv;let kl=cache[key]||[];
+    // refresh newest part
+    let pages=0;
+    const newest=await getJSON(`/api/v3/klines?symbol=${S.sym}&interval=${iv}&limit=1000`);if(my!==gen)return;
+    if(kl.length&&newest.length&&newest[0][0]<=kl[kl.length-1][0]){const t0=newest[0][0];kl=kl.filter(k=>k[0]<t0).concat(newest);}else kl=newest;
+    while(build(kl)<S.minBars&&pages<40){
+      st(`履歴取得中… ${bars.length}/${S.minBars}本`);
+      const k=await getJSON(`/api/v3/klines?symbol=${S.sym}&interval=${iv}&limit=1000&endTime=${kl[0][0]-1}`);if(my!==gen)return;
+      pages++;if(!k.length)break;kl=k.concat(kl);if(k.length<1000)break;
+    }
+    cache[key]=kl;
+    setPrecision();recalcAll(false);showRecent();
+    st(`${iv}から復元 ${bars.length}本`);
+    connect(my,0,Date.now());
+  }catch(e){if(my===gen)st('⚠ '+e.message);}
 }
+function connect(my,idx,since){
+  const w=new WebSocket(WSS[idx]+S.sym.toLowerCase()+'@aggTrade');ws=w;
+  w.onopen=()=>{if(my===gen)st('● リアルタイム');};
+  w.onmessage=e=>{if(my!==gen)return;const d=JSON.parse(e.data);if(d.T<since)return;feed(+d.p,d.T);updLast();};
+  w.onclose=()=>{if(my!==gen)return;st('再接続中…');setTimeout(()=>{if(my===gen)start();},3000);};
+}
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>30000)start();});
 
 // ---------- UI ----------
 function drawPresets(){
   document.querySelectorAll('#presets .pb').forEach(b=>b.remove());
   const g=$('gear');
-  S.pre.forEach(v=>{const b=document.createElement('button');b.className='pb'+(+v===+S.rng?' on':'');b.textContent=v;
-    b.onclick=()=>{setRange(v);};$('presets').insertBefore(b,g);});
+  S.pre.forEach(v=>{const b=document.createElement('button');b.className='pb'+(+v===+S.rng?' on':'');b.textContent=v;b.onclick=()=>setRange(v);$('presets').insertBefore(b,g);});
   $('rng').value=S.rng;
 }
-function setRange(v){v=+v;if(!(v>0))return;S.rng=v;save();drawPresets();if(klines.length)rebuild();}
+function setRange(v){v=+v;if(!(v>0))return;S.rng=v;save();drawPresets();start();}
 $('rng').addEventListener('change',e=>setRange(e.target.value));
 $('gear').onclick=()=>$('cfg').classList.toggle('open');
-const fill=()=>{['sym','days','pE','p1','p2','p3'].forEach(k=>$(k).value=S[k]);$('pre').value=S.pre.join(',');};
+const fill=()=>{['sym','pE','p1','p2','p3','minBars'].forEach(k=>$(k).value=S[k]);$('pre').value=S.pre.join(',');};
 $('apply').onclick=()=>{
-  const old=S.sym+'|'+S.days;
   S.sym=($('sym').value||'BTCUSDT').toUpperCase().trim();
-  ['days','pE','p1','p2','p3'].forEach(k=>{const v=parseInt($(k).value);if(v>0)S[k]=v;});
+  ['pE','p1','p2','p3','minBars'].forEach(k=>{const v=parseInt($(k).value);if(v>1)S[k]=v;});
   const p=$('pre').value.split(/[,、\s]+/).map(Number).filter(v=>v>0);if(p.length)S.pre=p;
-  save();drawPresets();$('cfg').classList.remove('open');
-  if(old!==S.sym+'|'+S.days)start();else{['E','1','2','3'].forEach(x=>$('l'+x).textContent=S['p'+x]);rebuild();}
+  save();drawPresets();$('cfg').classList.remove('open');start();
 };
 fill();drawPresets();start();
 }
