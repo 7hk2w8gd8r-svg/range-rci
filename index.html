@@ -67,10 +67,10 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <button id="clr">保存した過去データを消して取り直す</button>
 </div>
 
-<script src="lw.js?v=5"></script>
+<script src="lw.js?v=6"></script>
 <script>
 {
-const DEF={span:'1m',sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000]};
+const DEF={sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000]};
 let S={...DEF};
 try{const j=JSON.parse(localStorage.getItem('rangeRci3')||'null');if(j)S={...DEF,...j};else{const o=JSON.parse(localStorage.getItem('rangeRci2')||'null');if(o)S={...DEF,sym:o.sym||DEF.sym,rng:o.rng||DEF.rng,pre:o.pre||DEF.pre};}}catch(e){}
 const save=()=>{try{localStorage.setItem('rangeRci3',JSON.stringify(S));}catch(e){}};
@@ -234,15 +234,14 @@ let hid=0;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>30000)start();});
 
 // ---------- UI ----------
-const SPANS=[['1d','1日',864e5],['1w','1週',7*864e5],['1m','1ヶ月',30*864e5],['3m','3ヶ月',91*864e5],['1y','1年',YEAR]];
-function applySpan(){
-  mc.priceScale('right').applyOptions({autoScale:true});
-  if(!A.length)return;const sp=SPANS.find(x=>x[0]===S.span)||SPANS[2],t0=Date.now()-sp[2];
-  let i=A.findIndex(b=>b.t>=t0);if(i<0)i=A.length-1;i=Math.min(i,A.length-15);
-  mc.timeScale().setVisibleLogicalRange({from:Math.max(-2,i),to:A.length+3});
-  document.querySelectorAll('#spans button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.span));
+function zoom(f){
+  if(!A.length)return;mc.priceScale('right').applyOptions({autoScale:true});
+  const r=mc.timeScale().getVisibleLogicalRange()||{from:A.length-100,to:A.length+3};
+  let w=Math.min(A.length+20,Math.max(15,(r.to-r.from)*f));
+  mc.timeScale().setVisibleLogicalRange({from:A.length+3-w,to:A.length+3});
 }
-SPANS.forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.dataset.k=k;b.onclick=()=>{S.span=k;save();applySpan();};$('spans').appendChild(b);});
+function applySpan(){if(!A.length)return;mc.priceScale('right').applyOptions({autoScale:true});const w=Math.max(40,Math.round($('main').clientWidth/6));mc.timeScale().setVisibleLogicalRange({from:A.length-w,to:A.length+3});}
+[['－ 縮小',()=>zoom(2)],['＋ 拡大',()=>zoom(.5)],['最新へ',applySpan],['全体',()=>{mc.priceScale('right').applyOptions({autoScale:true});mc.timeScale().fitContent();}]].forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;$('spans').appendChild(b);});
 
 function chips(){
   const c=$('chips');c.innerHTML='';
