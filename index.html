@@ -58,7 +58,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <button class="chip" id="gear" aria-label="設定">⚙︎</button>
 </div>
 <div id="cfg">
-  <h3>設定</h3>
+  <h3>設定 <small style="color:#787b86;font-weight:400">ver.8</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -68,7 +68,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <button id="clr">保存した過去データを消して取り直す</button>
 </div>
 
-<script src="lw.js?v=7"></script>
+<script src="lw.js?v=8"></script>
 <script>
 {
 const DEF={yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000]};
@@ -160,7 +160,7 @@ function legend(){
   const ch=dayOpen?(last/dayOpen-1)*100:0,col=ch>=0?'var(--up)':'var(--dn)',bc=b.c>=b.o?'var(--up)':'var(--dn)';
   $('lgM').innerHTML=`<div class="t">${S.sym} · ${S.rng}R <span style="color:${col}">${fn(last)} ${dayOpen?(ch>=0?'+':'')+ch.toFixed(2)+'%':''}</span></div>`+
     `<div class="m">始<b style="color:${bc}">${fn(b.o)}</b> 高<b style="color:${bc}">${fn(b.h)}</b> 安<b style="color:${bc}">${fn(b.l)}</b> 終<b style="color:${bc}">${fn(b.c)}</b></div>`+
-    `<div class="m">${fT(b.t)}　全${A.length.toLocaleString()}本</div>`;
+    `<div class="m">${fT(b.t)}　全${A.length.toLocaleString()}本（${new Date(A[0].t).getFullYear()}/${new Date(A[0].t).getMonth()+1}〜）</div>`;
   const rv=n=>{const r=rciAt(closes,i,n);return r==null?'—':r.toFixed(1);};
   $('lgS').innerHTML=`<span class="m">RCI3lines ${S.p1} ${S.p2} ${S.p3}</span>　<b style="color:${C1}">${rv(S.p1)}</b>　<b style="color:${C2}">${rv(S.p2)}</b>　<b style="color:${C3}">${rv(S.p3)}</b>`;
 }
@@ -241,7 +241,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.no
 function zoom(f){
   if(!A.length)return;mc.priceScale('right').applyOptions({autoScale:true});
   const r=mc.timeScale().getVisibleLogicalRange()||{from:A.length-100,to:A.length+3};
-  let w=Math.min(A.length+20,Math.max(15,(r.to-r.from)*f));
+  let w=Math.min(A.length+6,Math.max(15,(r.to-r.from)*f));
   mc.timeScale().setVisibleLogicalRange({from:A.length+3-w,to:A.length+3});
 }
 function applySpan(){if(!A.length)return;mc.priceScale('right').applyOptions({autoScale:true});const w=Math.max(40,Math.round($('main').clientWidth/6));mc.timeScale().setVisibleLogicalRange({from:A.length-w,to:A.length+3});}
