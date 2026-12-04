@@ -70,7 +70,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="btns"><button id="pclose">閉じる</button><button id="pgo">表示</button></div>
 </div>
 <div id="cfg">
-  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.17</small></h3>
+  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.18</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f" style="display:none"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -193,29 +193,80 @@ function cloud(){if(cloudReq)return;cloudReq=requestAnimationFrame(()=>requestAn
     g.beginPath();g.moveTo(x0,ya0);g.lineTo(x1,ya1);g.lineTo(x1,yb1);g.lineTo(x0,yb0);g.closePath();g.fill();
   }}));}
 mc.timeScale().subscribeVisibleLogicalRangeChange(cloud);new ResizeObserver(cloud).observe($('main'));
-// ---------- auto horizontal lines ----------
+// ---------- auto horizontal lines (Musigny style: pullback high / push low) ----------
+// 戻り高値 = the high where the leg that broke the previous low started.
+// 押し安値 = the low where the leg that broke the previous high started.
+// Judged on CLOSED bars by close. Lines are kept for the whole history; once a line is
+// broken by a close it stays as the opposite role (割れた押し安値 -> 抵抗 / 抜けた戻り高値 -> 支持).
 let PL=[];
+const HTF={key:'',d:null,w:null,busy:false};
+function structLines(B,tf,closedN){
+  const n=closedN,out=[];if(n<10)return{lines:out,trend:0,active:null};
+  const CONF=2;               // a swing extreme is confirmed after CONF bars that do not exceed it
+  let trend=0,SH=null,SL=null,run={hi:0,lo:0},active=null;
+  run.hi=0;run.lo=0;
+  const rec=(type,i)=>{const p=type==='戻り高値'?B[i].h:B[i].l;const L={type,p,i,t:B[i].t,tf,brokenAt:-1};out.push(L);active=L;return L;};
+  const maxH=(a,b)=>{let k=a;for(let j=a;j<=b;j++)if(B[j].h>=B[k].h)k=j;return k;};
+  const minL=(a,b)=>{let k=a;for(let j=a;j<=b;j++)if(B[j].l<=B[k].l)k=j;return k;};
+  for(let i=1;i<n;i++){
+    const c=B[i].c;
+    if(B[i].h>B[run.hi].h)run.hi=i;if(B[i].l<B[run.lo].l)run.lo=i;
+    // confirm swing extremes
+    if(trend>=0&&i-run.hi>=CONF&&(!SH||run.hi!==SH.i))SH={i:run.hi,p:B[run.hi].h};
+    if(trend<=0&&i-run.lo>=CONF&&(!SL||run.lo!==SL.i))SL={i:run.lo,p:B[run.lo].l};
+    if(SH&&c>SH.p){            // close above the swing high -> up leg confirmed
+      const k=minL(SH.i,i);rec('押し安値',k);trend=1;SL={i:k,p:B[k].l};SH=null;run.hi=i;run.lo=i;continue;}
+    if(SL&&c<SL.p){            // close below the swing low -> down leg confirmed
+      const k=maxH(SL.i,i);rec('戻り高値',k);trend=-1;SH={i:k,p:B[k].h};SL=null;run.lo=i;run.hi=i;continue;}
+  }
+  // role reversal: first later close beyond the line
+  for(const L of out){for(let j=L.i+1;j<n;j++){if(L.type==='押し安値'&&B[j].c<L.p){L.brokenAt=j;break;}if(L.type==='戻り高値'&&B[j].c>L.p){L.brokenAt=j;break;}}}
+  return{lines:out,trend,active};
+}
+async function loadHTF(){
+  if(!SRC||HTF.busy)return;const key=S.sym;if(HTF.key===key&&HTF.d&&HTF.w)return;
+  HTF.busy=true;const my=gen;
+  try{
+    const get1=async(iv,max)=>{let kl=[];while(kl.length<max){const end=kl.length?kl[0][0]-1:Date.now();const k=await kl1000(SRC,iv,{end});if(!k.length)break;kl=k.concat(kl);if(k.length<990)break;}
+      return kl.map(([t,o,h,l,c])=>({t,o,h,l,c}));};
+    const w=await get1('1w',1000),d=await get1('1d',4000);
+    if(my!==gen)return;HTF.key=key;HTF.w=w;HTF.d=d;autoLines();
+  }catch(e){}finally{HTF.busy=false;}
+}
 function autoLines(){
   PL.forEach(l=>{try{cs.removePriceLine(l);}catch(e){}});PL=[];
   if(S.lines===false||A.length<30)return;
-  const n=A.length,k=['1w','1M'].includes(S.tf)?3:5,last=A[n-1].c;
-  const ph=[],pl=[];
-  for(let i=k;i<n-1;i++){let isH=true,isL=true;
-    for(let j=Math.max(0,i-k);j<=Math.min(n-1,i+k);j++){if(j===i)continue;if(A[j].h>A[i].h)isH=false;if(A[j].l<A[i].l)isL=false;}
-    if(isH)ph.push(i);if(isL)pl.push(i);}
-  let atr=0;const m=Math.min(14,n-1);for(let i=n-m;i<n;i++)atr+=A[i].h-A[i].l;atr/=m;
-  const W=Math.min(120,n);let hi=n-W,lo=n-W;for(let i=n-W;i<n;i++){if(A[i].h>A[hi].h)hi=i;if(A[i].l<A[lo].l)lo=i;}
+  const n=A.length,last=A[n-1].c;
+  const tfName={'1h':'1h','2h':'2h','3h':'3h','4h':'4h','1d':'日','1w':'週','1M':'月'};
+  const rank={'1h':1,'2h':1,'3h':1,'4h':2,'1d':3,'1w':4,'1M':5};
+  const sets=[{tf:S.tf,B:A,closed:n-1}];  // current timeframe: exclude the forming bar
+  if(HTF.key===S.sym){
+    if(rank[S.tf]<3&&HTF.d)sets.push({tf:'1d',B:HTF.d,closed:HTF.d.length-1});
+    if(rank[S.tf]<4&&HTF.w)sets.push({tf:'1w',B:HTF.w,closed:HTF.w.length-1});
+  }else loadHTF();
+  let pool=[];const actives=[];
+  for(const st of sets){const r=structLines(st.B,st.tf,st.closed);pool=pool.concat(r.lines);if(r.active)actives.push(r);}
+  const W=t=>t==='1w'||t==='1M'?3:t==='1d'?2:1;
   const add=(p,c,w,st,t)=>PL.push(cs.createPriceLine({price:p,color:c,lineWidth:w,lineStyle:st,axisLabelVisible:true,title:t}));
-  const used=[];
-  if(lo>hi){const ps=ph.filter(i=>i<lo);if(ps.length){const r=A[ps[ps.length-1]].h;add(r,'#f23645',2,0,last>r?'戻り高値(突破)':'戻り高値');used.push(r);}}
-  else{const ps=pl.filter(i=>i<hi);if(ps.length){const r=A[ps[ps.length-1]].l;add(r,'#089981',2,0,last<r?'押し安値(割れ)':'押し安値');used.push(r);}}
-  // clustered support / resistance from pivots
-  const from=Math.max(0,n-300),pts=[...ph.filter(i=>i>=from).map(i=>A[i].h),...pl.filter(i=>i>=from).map(i=>A[i].l)].sort((a,b)=>a-b);
-  const tol=Math.max(atr*.6,last*.003),cl=[];
-  for(const p of pts){const c=cl[cl.length-1];if(c&&p-c.max<=tol){c.sum+=p;c.n++;c.max=p;}else cl.push({sum:p,n:1,max:p});}
-  const lv=cl.map(c=>({p:c.sum/c.n,n:c.n})).filter(c=>c.n>=2&&!used.some(u=>Math.abs(u-c.p)<tol));
-  lv.filter(c=>c.p>last).sort((a,b)=>a.p-b.p).slice(0,2).forEach(c=>add(c.p,'#787b86',1,2,'抵抗'));
-  lv.filter(c=>c.p<last).sort((a,b)=>b.p-a.p).slice(0,2).forEach(c=>add(c.p,'#787b86',1,2,'支持'));
+  // role now: is it overhead resistance or support below?
+  const role=L=>{const broken=L.brokenAt>=0;if(L.type==='戻り高値')return broken?'支持':'抵抗';return broken?'抵抗':'支持';};
+  const label=L=>`${tfName[L.tf]} ${L.type}`+(L.brokenAt>=0?(L.type==='押し安値'?'(割れ→抵抗)':'(抜け→支持)'):'');
+  const tol=last*0.004;const shown=[];
+  const put=(L,strong)=>{if(shown.some(x=>Math.abs(x.p-L.p)<tol&&rank[x.tf]>=rank[L.tf]))return;
+    const r=role(L),up=L.p>last;
+    let col=r==='抵抗'?'#f23645':'#089981';if(L.brokenAt>=0)col=r==='抵抗'?'#e57373':'#66bb6a';
+    add(L.p,col,W(L.tf)+(strong?1:0),L.brokenAt>=0?2:0,label(L)+(strong?' ★':''));shown.push(L);};
+  // 1) the active line of each timeframe (the one that ends the current trend)
+  for(const r of actives){const L=r.active;if(L.brokenAt<0)put(L,true);}
+  // 2) nearest lines above / below from the whole history, higher timeframes first
+  const cand=pool.filter(L=>(role(L)==='抵抗'&&L.p>last)||(role(L)==='支持'&&L.p<last));
+  const byDist=(a,b)=>Math.abs(a.p-last)-Math.abs(b.p-last)||rank[b.tf]-rank[a.tf];
+  cand.filter(L=>L.p>last).sort(byDist).slice(0,6).forEach(L=>{if(shown.filter(x=>x.p>last).length<4)put(L,false);});
+  cand.filter(L=>L.p<last).sort(byDist).slice(0,6).forEach(L=>{if(shown.filter(x=>x.p<last).length<3)put(L,false);});
+  // forming bar already beyond an active line -> waiting for the close
+  for(const r of actives){const L=r.active;if(L.brokenAt>=0)continue;
+    const beyond=(L.type==='戻り高値'&&last>L.p)||(L.type==='押し安値'&&last<L.p);
+    if(beyond){const x=PL.find(pl=>pl.options().price===L.p);if(x)x.applyOptions({title:label(L)+' (抜け待ち・確定前)'});}}
 }
 function draw(keep){
   A=all();closes=A.map(b=>b.c);
