@@ -58,7 +58,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <button class="chip" id="gear" aria-label="設定">⚙︎</button>
 </div>
 <div id="cfg">
-  <h3>設定 <small style="color:#787b86;font-weight:400">ver.8</small></h3>
+  <h3>設定 <small style="color:#787b86;font-weight:400">ver.9</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -68,12 +68,12 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <button id="clr">保存した過去データを消して取り直す</button>
 </div>
 
-<script src="lw.js?v=8"></script>
+<script src="lw.js?v=9"></script>
 <script>
 {
-const DEF={yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000]};
+const DEF={yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
 let S={...DEF};
-try{const j=JSON.parse(localStorage.getItem('rangeRci3')||'null');if(j)S={...DEF,...j};else{const o=JSON.parse(localStorage.getItem('rangeRci2')||'null');if(o)S={...DEF,sym:o.sym||DEF.sym,rng:o.rng||DEF.rng,pre:o.pre||DEF.pre};}}catch(e){}
+try{const j=JSON.parse(localStorage.getItem('rangeRci3')||'null');if(j){if(String(j.pre)==='100,500,1000,2000,3000,5000')j.pre=DEF.pre;S={...DEF,...j};}else{const o=JSON.parse(localStorage.getItem('rangeRci2')||'null');if(o)S={...DEF,sym:o.sym||DEF.sym,rng:o.rng||DEF.rng,pre:o.pre||DEF.pre};}}catch(e){}
 const save=()=>{try{localStorage.setItem('rangeRci3',JSON.stringify(S));}catch(e){}};
 const $=id=>document.getElementById(id);
 const C1='#f23645',C2='#2962ff',C3='#089981';
