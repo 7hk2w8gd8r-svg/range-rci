@@ -62,15 +62,16 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
+  <div class="f"><span>表示する年数</span><input id="yrs" type="number" inputmode="numeric" min="1" max="6"></div>
   <div class="f"><span>値幅ボタン</span><input id="pre" placeholder="100,500,1000,2000"></div>
   <div class="btns"><button id="cancel">閉じる</button><button id="ok">保存</button></div>
   <button id="clr">保存した過去データを消して取り直す</button>
 </div>
 
-<script src="lw.js?v=6"></script>
+<script src="lw.js?v=7"></script>
 <script>
 {
-const DEF={sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000]};
+const DEF={yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000]};
 let S={...DEF};
 try{const j=JSON.parse(localStorage.getItem('rangeRci3')||'null');if(j)S={...DEF,...j};else{const o=JSON.parse(localStorage.getItem('rangeRci2')||'null');if(o)S={...DEF,sym:o.sym||DEF.sym,rng:o.rng||DEF.rng,pre:o.pre||DEF.pre};}}catch(e){}
 const save=()=>{try{localStorage.setItem('rangeRci3',JSON.stringify(S));}catch(e){}};
@@ -143,12 +144,15 @@ function draw(keep){
   shown=A.length;legend();
 }
 function live(){
-  if(all().length!==shown){draw(true);return;}
-  const now=Date.now();if(now-lastDraw<200)return;lastDraw=now;
-  A=all();const i=A.length-1,b=A[i];closes[i]=b.c;
-  cs.update({time:i+1,open:b.o,high:b.h,low:b.l,close:b.c});
-  [[r1,S.p1],[r2,S.p2],[r3,S.p3]].forEach(([s,n])=>{const r=rciAt(closes,i,n);if(r!=null)s.update({time:i+1,value:r});});
-  legend();
+  const grew=all().length!==shown;
+  const now=Date.now();if(!grew&&now-lastDraw<200)return;lastDraw=now;
+  A=all();
+  for(let i=Math.max(0,shown-1);i<A.length;i++){
+    const b=A[i];closes[i]=b.c;
+    cs.update({time:i+1,open:b.o,high:b.h,low:b.l,close:b.c});
+    [[r1,S.p1],[r2,S.p2],[r3,S.p3]].forEach(([s,n])=>{const r=rciAt(closes,i,n);if(r!=null)s.update({time:i+1,value:r});});
+  }
+  shown=A.length;legend();
 }
 let dayOpen=0,hover=null;
 function legend(){
@@ -183,8 +187,8 @@ async function start(){
     loading('読み込み中…');
     const tk=await get(`/api/v3/ticker/24hr?symbol=${encodeURIComponent(S.sym)}`);if(my!==gen)return;
     const price=+tk.lastPrice;dayOpen=+tk.openPrice;D=dp(price);
-    const iv=R/price>=0.01?'1h':'15m';IVms=iv==='1h'?36e5:9e5;
-    const key=S.sym+'|'+iv,from=Date.now()-YEAR;
+    const iv=(R/price>=0.01||S.yrs>1)?'1h':'15m';IVms=iv==='1h'?36e5:9e5;
+    const key=S.sym+'|'+iv,from=Date.now()-YEAR*S.yrs;
     let kl=(await dget(key))||[];
     kl=kl.filter(k=>k[0]>=from-IVms);
     // older part missing
@@ -192,7 +196,7 @@ async function start(){
       const end=kl.length?kl[0][0]-1:Date.now();
       const k=await get(`/api/v3/klines?symbol=${S.sym}&interval=${iv}&limit=1000&endTime=${end}`);if(my!==gen)return;
       if(!k.length)break;kl=k.map(num).concat(kl);
-      const pct=Math.min(99,Math.round((Date.now()-kl[0][0])/YEAR*100));loading(`過去1年分を取得中… ${pct}%`);
+      const pct=Math.min(99,Math.round((Date.now()-kl[0][0])/(YEAR*S.yrs)*100));loading(`過去${S.yrs}年分を取得中… ${pct}%（次回からは保存分を使います）`);
       if(k.length<1000)break;
     }
     // newer part
@@ -247,12 +251,12 @@ function chips(){
   const c=$('chips');c.innerHTML='';
   S.pre.forEach(v=>{const b=document.createElement('button');b.className='chip'+(+v===+S.rng?' on':'');b.textContent=v+'R';b.onclick=()=>{S.rng=v;save();chips();start();};c.appendChild(b);if(b.classList.contains('on'))setTimeout(()=>b.scrollIntoView({inline:'center',block:'nearest'}),0);});
 }
-function openCfg(){$('sym').value=S.sym;$('rng').value=S.rng;$('p1').value=S.p1;$('p2').value=S.p2;$('p3').value=S.p3;$('pre').value=S.pre.join(',');$('cfg').classList.add('open');}
+function openCfg(){$('sym').value=S.sym;$('rng').value=S.rng;$('p1').value=S.p1;$('p2').value=S.p2;$('p3').value=S.p3;$('pre').value=S.pre.join(',');$('yrs').value=S.yrs;$('cfg').classList.add('open');}
 $('gear').onclick=openCfg;$('symb').onclick=()=>{openCfg();setTimeout(()=>$('sym').focus(),50);};
 $('cancel').onclick=()=>$('cfg').classList.remove('open');
 $('ok').onclick=()=>{
   S.sym=($('sym').value||'BTCUSDT').toUpperCase().replace(/[^A-Z0-9]/g,'');
-  const r=+$('rng').value;if(r>0)S.rng=r;
+  const r=+$('rng').value;if(r>0)S.rng=r;const y=parseInt($('yrs').value);if(y>=1&&y<=6)S.yrs=y;
   ['p1','p2','p3'].forEach(k=>{const v=parseInt($(k).value);if(v>2)S[k]=v;});
   const p=$('pre').value.split(/[,、\s]+/).map(Number).filter(v=>v>0);if(p.length)S.pre=p;
   save();chips();$('cfg').classList.remove('open');start();
