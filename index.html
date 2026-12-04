@@ -195,7 +195,20 @@ async function start(){
     }
     kl=kl.filter(k=>k[0]>=from);
     dput(key,kl.slice(0,-1));
-    bars=[];cur=null;kl.forEach(feedK);
+    // recent 7 days in 1-minute detail (closer to TradingView)
+    const fineFrom=Date.now()-7*864e5;let fine=[];
+    if(iv!=='1m'){
+      let st2=fineFrom;
+      for(let g=0;g<12;g++){
+        loading(`直近7日分を1分足で取得中… ${Math.round(g/11*100)}%`);
+        const k=await get(`/api/v3/klines?symbol=${S.sym}&interval=1m&limit=1000&startTime=${st2}`);if(my!==gen)return;
+        fine=fine.concat(k.map(num));if(k.length<1000)break;st2=k[k.length-1][0]+1;
+      }
+    }
+    bars=[];cur=null;
+    const cut=fine.length?fine[0][0]:Infinity;
+    IVms=iv==='1h'?36e5:9e5;kl.forEach(k=>{if(k[0]+IVms<=cut)feedK(k);});
+    IVms=6e4;fine.forEach(feedK);
     cs.applyOptions({priceFormat:{type:'price',precision:D,minMove:1/10**D}});
     draw(false);
     const n=A.length,w=Math.max(60,Math.round($('main').clientWidth/5));
