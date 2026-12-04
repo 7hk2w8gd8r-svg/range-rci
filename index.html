@@ -69,7 +69,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="btns"><button id="pclose">閉じる</button><button id="pgo">表示</button></div>
 </div>
 <div id="cfg">
-  <h3>設定 <small style="color:#787b86;font-weight:400">ver.14</small></h3>
+  <h3>設定 <small style="color:#787b86;font-weight:400">ver.16</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -77,10 +77,11 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="f"><span>値幅ボタン</span><input id="pre" placeholder="100,500,1000,2000"></div>
   <div class="btns"><button id="cancel">閉じる</button><button id="ok">保存</button></div>
   <button id="clr">保存した過去データを消して取り直す</button>
-  <a href="./ichimoku.html?v=14" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">一目均衡表＋EMA12の版を開く</a>
+  <a href="./tf.html?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">時間足（1時間〜月足）の版を開く</a>
+  <a href="./ichimoku.html?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">一目均衡表＋EMA12の版を開く</a>
 </div>
 
-<script src="lw.js?v=14"></script>
+<script src="lw.js?v=16"></script>
 <script>
 {
 const DEF={by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
