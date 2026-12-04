@@ -32,12 +32,17 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
 .chip{flex:none;height:34px;padding:0 12px;border-radius:17px;border:0;background:var(--chip);color:var(--ink);font-size:15px;font-weight:600}
 .chip.on{background:#131722;color:#fff}
 #symb{font-weight:700}
-#cfg{position:absolute;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.12);border-radius:14px 14px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:none}
-#cfg.open{display:block}
+#plist{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#plist button{height:44px;border-radius:10px;border:0;background:var(--chip);color:var(--ink);font-size:15px;font-weight:700}
+#plist button.on{background:#131722;color:#fff}
+.sheet,#cfg{position:absolute;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.12);border-radius:14px 14px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:none}
+#cfg.open,.sheet.open{display:block}
+.sheet h3{margin:0 0 12px;font-size:16px}
+#pclose{background:var(--chip);color:var(--ink)}#pgo{background:#2962ff;color:#fff}
 #cfg h3{margin:0 0 12px;font-size:16px}
 .f{display:grid;grid-template-columns:7em 1fr;gap:10px;align-items:center;margin-bottom:10px}
 .f span{color:var(--mute)}
-#cfg input{height:40px;border-radius:8px;border:1px solid var(--line);font-size:16px;padding:0 10px;width:100%}
+#cfg input,.sheet input{height:40px;border-radius:8px;border:1px solid var(--line);font-size:16px;padding:0 10px;width:100%}
 .rc{display:flex;gap:8px}
 .btns{display:flex;gap:8px;margin-top:6px}
 .btns button{flex:1;height:44px;border-radius:10px;border:0;font-size:16px;font-weight:700}
@@ -57,8 +62,14 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div id="chips"></div>
   <button class="chip" id="gear" aria-label="設定">⚙︎</button>
 </div>
+<div id="pick" class="sheet">
+  <h3>銘柄を選ぶ</h3>
+  <div id="plist"></div>
+  <div class="f" style="margin-top:12px"><span>その他</span><input id="psym" autocapitalize="characters" placeholder="例: ARBUSDT"></div>
+  <div class="btns"><button id="pclose">閉じる</button><button id="pgo">表示</button></div>
+</div>
 <div id="cfg">
-  <h3>設定 <small style="color:#787b86;font-weight:400">ver.9</small></h3>
+  <h3>設定 <small style="color:#787b86;font-weight:400">ver.11</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -68,10 +79,10 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <button id="clr">保存した過去データを消して取り直す</button>
 </div>
 
-<script src="lw.js?v=9"></script>
+<script src="lw.js?v=11"></script>
 <script>
 {
-const DEF={yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
+const DEF={by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
 let S={...DEF};
 try{const j=JSON.parse(localStorage.getItem('rangeRci3')||'null');if(j){if(String(j.pre)==='100,500,1000,2000,3000,5000')j.pre=DEF.pre;S={...DEF,...j};}else{const o=JSON.parse(localStorage.getItem('rangeRci2')||'null');if(o)S={...DEF,sym:o.sym||DEF.sym,rng:o.rng||DEF.rng,pre:o.pre||DEF.pre};}}catch(e){}
 const save=()=>{try{localStorage.setItem('rangeRci3',JSON.stringify(S));}catch(e){}};
@@ -187,6 +198,8 @@ async function start(){
     loading('読み込み中…');
     const tk=await get(`/api/v3/ticker/24hr?symbol=${encodeURIComponent(S.sym)}`);if(my!==gen)return;
     const price=+tk.lastPrice;dayOpen=+tk.openPrice;D=dp(price);
+    if(S.auto){const nice=x=>{const e=10**Math.floor(Math.log10(x)),m=x/e;return +((m<1.5?1:m<3.5?2:m<7.5?5:10)*e).toPrecision(6);};
+      S.pre=[...new Set([0.002,0.005,0.01,0.02,0.04,0.06,0.1].map(f=>nice(price*f)))];S.rng=nice(price*0.02);S.auto=false;save();chips();R=+S.rng;}
     const iv=(R/price>=0.01||S.yrs>1)?'1h':'15m';IVms=iv==='1h'?36e5:9e5;
     const key=S.sym+'|'+iv,from=Date.now()-YEAR*S.yrs;
     let kl=(await dget(key))||[];
@@ -238,6 +251,20 @@ let hid=0;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>30000)start();});
 
 // ---------- UI ----------
+const SYMS=['BTC','ETH','SOL','XRP','BNB','DOGE','ADA','AVAX','LINK','SUI','TRX','LTC','DOT','TON','PEPE','SHIB'];
+function switchSym(sym){
+  sym=sym.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!sym)return;if(!/USDT$|USDC$|BTC$|JPY$|FDUSD$/.test(sym))sym+='USDT';
+  S.by[S.sym]={rng:S.rng,pre:S.pre};S.sym=sym;
+  const m=S.by[sym];if(m){S.rng=m.rng;S.pre=m.pre;S.auto=false;}else S.auto=true;
+  save();chips();$('pick').classList.remove('open');start();
+}
+function openPick(){
+  const l=$('plist');l.innerHTML='';
+  SYMS.forEach(b=>{const x=document.createElement('button');x.textContent=b;if(S.sym===b+'USDT')x.className='on';x.onclick=()=>switchSym(b+'USDT');l.appendChild(x);});
+  $('psym').value='';$('pick').classList.add('open');
+}
+$('pclose').onclick=()=>$('pick').classList.remove('open');
+$('pgo').onclick=()=>switchSym($('psym').value);
 function zoom(f){
   if(!A.length)return;mc.priceScale('right').applyOptions({autoScale:true});
   const r=mc.timeScale().getVisibleLogicalRange()||{from:A.length-100,to:A.length+3};
@@ -252,14 +279,14 @@ function chips(){
   S.pre.forEach(v=>{const b=document.createElement('button');b.className='chip'+(+v===+S.rng?' on':'');b.textContent=v+'R';b.onclick=()=>{S.rng=v;save();chips();start();};c.appendChild(b);if(b.classList.contains('on'))setTimeout(()=>b.scrollIntoView({inline:'center',block:'nearest'}),0);});
 }
 function openCfg(){$('sym').value=S.sym;$('rng').value=S.rng;$('p1').value=S.p1;$('p2').value=S.p2;$('p3').value=S.p3;$('pre').value=S.pre.join(',');$('yrs').value=S.yrs;$('cfg').classList.add('open');}
-$('gear').onclick=openCfg;$('symb').onclick=()=>{openCfg();setTimeout(()=>$('sym').focus(),50);};
+$('gear').onclick=openCfg;$('symb').onclick=openPick;
 $('cancel').onclick=()=>$('cfg').classList.remove('open');
 $('ok').onclick=()=>{
-  S.sym=($('sym').value||'BTCUSDT').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const ns=($('sym').value||'BTCUSDT').toUpperCase().replace(/[^A-Z0-9]/g,'');if(ns!==S.sym){S.by[S.sym]={rng:S.rng,pre:S.pre};S.sym=ns;}
   const r=+$('rng').value;if(r>0)S.rng=r;const y=parseInt($('yrs').value);if(y>=1&&y<=6)S.yrs=y;
   ['p1','p2','p3'].forEach(k=>{const v=parseInt($(k).value);if(v>2)S[k]=v;});
   const p=$('pre').value.split(/[,、\s]+/).map(Number).filter(v=>v>0);if(p.length)S.pre=p;
-  save();chips();$('cfg').classList.remove('open');start();
+  S.by[S.sym]={rng:S.rng,pre:S.pre};save();chips();$('cfg').classList.remove('open');start();
 };
 $('clr').onclick=async()=>{await dclear();$('cfg').classList.remove('open');start();};
 chips();start();
