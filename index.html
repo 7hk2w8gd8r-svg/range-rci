@@ -67,7 +67,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <button id="clr">保存した過去データを消して取り直す</button>
 </div>
 
-<script src="lw.js?v=4"></script>
+<script src="lw.js?v=5"></script>
 <script>
 {
 const DEF={span:'1m',sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000]};
@@ -115,9 +115,12 @@ const opt=v=>({autoSize:true,
   rightPriceScale:{borderVisible:false,minimumWidth:68,scaleMargins:{top:.12,bottom:.06}},
   crosshair:{mode:0,vertLine:{color:'#9598a1',style:2,labelBackgroundColor:'#131722'},horzLine:{color:'#9598a1',style:2,labelBackgroundColor:'#131722'}},
   timeScale:{borderVisible:false,visible:v,rightOffset:6,barSpacing:5,minBarSpacing:.3,tickMarkFormatter:t=>tOf(t-1,fTick)},
-  localization:{timeFormatter:t=>tOf(t-1,fT)}});
+  localization:{timeFormatter:t=>tOf(t-1,fT)},
+  handleScroll:{vertTouchDrag:false,pressedMouseMove:true,horzTouchDrag:true,mouseWheel:true},
+  handleScale:{axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:{time:true,price:true},pinch:true,mouseWheel:true}});
 const mc=LW.createChart($('main'),opt(false));
 const sc=LW.createChart($('sub'),opt(true));sc.applyOptions({rightPriceScale:{scaleMargins:{top:.03,bottom:.03}}});
+mc.priceScale('right').applyOptions({autoScale:true});
 const cs=mc.addCandlestickSeries({upColor:'#089981',downColor:'#f23645',borderVisible:false,wickUpColor:'#089981',wickDownColor:'#f23645'});
 const fix={autoscaleInfoProvider:()=>({priceRange:{minValue:-100,maxValue:100}})};
 const ln=c=>sc.addLineSeries({color:c,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'price',precision:0,minMove:1},...fix});
@@ -233,6 +236,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.no
 // ---------- UI ----------
 const SPANS=[['1d','1日',864e5],['1w','1週',7*864e5],['1m','1ヶ月',30*864e5],['3m','3ヶ月',91*864e5],['1y','1年',YEAR]];
 function applySpan(){
+  mc.priceScale('right').applyOptions({autoScale:true});
   if(!A.length)return;const sp=SPANS.find(x=>x[0]===S.span)||SPANS[2],t0=Date.now()-sp[2];
   let i=A.findIndex(b=>b.t>=t0);if(i<0)i=A.length-1;i=Math.min(i,A.length-15);
   mc.timeScale().setVisibleLogicalRange({from:Math.max(-2,i),to:A.length+3});
