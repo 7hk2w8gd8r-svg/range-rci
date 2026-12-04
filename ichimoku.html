@@ -19,8 +19,8 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
 .pane{position:relative;min-height:0}
 #main>div:not(.lg){position:relative;z-index:0}
 #main{flex:63}#sub{flex:37;border-top:1px solid var(--line)}
-.lg{position:absolute;left:6px;top:4px;padding:2px 4px;border-radius:4px;background:rgba(255,255,255,.8);z-index:3;pointer-events:none;font-variant-numeric:tabular-nums;font-size:13px;line-height:1.5}
-.lg .t{font-size:15px;font-weight:600}
+.lg{position:absolute;left:4px;top:2px;padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.7);z-index:3;pointer-events:none;font-variant-numeric:tabular-nums;font-size:13px;line-height:1.5}
+.lg .t{font-size:13px;font-weight:600}
 .lg .m{color:var(--mute)}
 #load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;background:rgba(255,255,255,.85);font-size:14px;color:var(--mute);text-align:center;padding:20px}
 #load.hide{display:none}
@@ -70,7 +70,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="btns"><button id="pclose">閉じる</button><button id="pgo">表示</button></div>
 </div>
 <div id="cfg">
-  <h3>設定（一目＋EMA版） <small style="color:#787b86;font-weight:400">ver.13</small></h3>
+  <h3>設定（一目＋EMA版） <small style="color:#787b86;font-weight:400">ver.14</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -78,10 +78,10 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="f"><span>値幅ボタン</span><input id="pre" placeholder="100,500,1000,2000"></div>
   <div class="btns"><button id="cancel">閉じる</button><button id="ok">保存</button></div>
   <button id="clr">保存した過去データを消して取り直す</button>
-  <a href="./?v=13" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">RCIだけの版を開く</a>
+  <a href="./?v=14" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">RCIだけの版を開く</a>
 </div>
 
-<script src="lw.js?v=13"></script>
+<script src="lw.js?v=14"></script>
 <script>
 {
 const DEF={by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
@@ -212,11 +212,12 @@ let dayOpen=0,hover=null;
 function legend(){
   if(!A.length)return;const i=hover!=null&&hover>=0&&hover<A.length?hover:A.length-1,b=A[i],last=A[A.length-1].c;
   const ch=dayOpen?(last/dayOpen-1)*100:0,col=ch>=0?'var(--up)':'var(--dn)',bc=b.c>=b.o?'var(--up)':'var(--dn)';
-  $('lgM').innerHTML=`<div class="t">${(STK.find(x=>x[0]+'USDT'===S.sym)||[0,S.sym])[1]} · ${S.rng}R <span style="color:${col}">${fn(last)} ${dayOpen?(ch>=0?'+':'')+ch.toFixed(2)+'%':''}</span></div>`+
+  const hv=hover!=null&&hover>=0&&hover<A.length;
+  $('lgM').innerHTML=hv?`<div class="t">${(STK.find(x=>x[0]+'USDT'===S.sym)||[0,S.sym])[1]} · ${S.rng}R <span style="color:${col}">${fn(last)} ${dayOpen?(ch>=0?'+':'')+ch.toFixed(2)+'%':''}</span></div>`+
     `<div class="m">始<b style="color:${bc}">${fn(b.o)}</b> 高<b style="color:${bc}">${fn(b.h)}</b> 安<b style="color:${bc}">${fn(b.l)}</b> 終<b style="color:${bc}">${fn(b.c)}</b></div>`+
     `<div class="m"><span style="color:#ff9800">EMA${EP} <b>${fn(ema[i])}</b></span>　<span style="color:#2962ff">転換 ${fn(tk(i))}</span>　<span style="color:#b71c1c">基準 ${fn(kj(i))}</span></div>`+
     `<div class="m"><span style="color:#43a047">先行A ${fn(i-IK.sh>=0?spA(i-IK.sh):null)}</span>　<span style="color:#e53935">先行B ${fn(i-IK.sh>=0?spB(i-IK.sh):null)}</span></div>`+
-    `<div class="m">${fT(b.t)}　全${A.length.toLocaleString()}本（${new Date(A[0].t).getFullYear()}/${new Date(A[0].t).getMonth()+1}〜）</div>`;
+    `<div class="m">${fT(b.t)}　全${A.length.toLocaleString()}本（${new Date(A[0].t).getFullYear()}/${new Date(A[0].t).getMonth()+1}〜）</div>`:`<div class="t">${(STK.find(x=>x[0]+'USDT'===S.sym)||[0,S.sym.replace(/USDT$/,'')])[1]}</div>`;
   const rv=n=>{const r=rciAt(closes,i,n);return r==null?'—':r.toFixed(1);};
   $('lgS').innerHTML=`<span class="m">RCI3lines ${S.p1} ${S.p2} ${S.p3}</span>　<b style="color:${C1}">${rv(S.p1)}</b>　<b style="color:${C2}">${rv(S.p2)}</b>　<b style="color:${C3}">${rv(S.p3)}</b>`;
 }
