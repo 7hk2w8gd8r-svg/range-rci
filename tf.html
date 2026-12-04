@@ -70,7 +70,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="btns"><button id="pclose">閉じる</button><button id="pgo">表示</button></div>
 </div>
 <div id="cfg">
-  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.16</small></h3>
+  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.17</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f" style="display:none"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -82,7 +82,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <a href="./?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">レンジ足（RCIだけ）の版を開く</a>
 </div>
 
-<script src="lw.js?v=16"></script>
+<script src="lw.js?v=17"></script>
 <script>
 {
 const DEF={tf:'1d',by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
@@ -193,12 +193,36 @@ function cloud(){if(cloudReq)return;cloudReq=requestAnimationFrame(()=>requestAn
     g.beginPath();g.moveTo(x0,ya0);g.lineTo(x1,ya1);g.lineTo(x1,yb1);g.lineTo(x0,yb0);g.closePath();g.fill();
   }}));}
 mc.timeScale().subscribeVisibleLogicalRangeChange(cloud);new ResizeObserver(cloud).observe($('main'));
+// ---------- auto horizontal lines ----------
+let PL=[];
+function autoLines(){
+  PL.forEach(l=>{try{cs.removePriceLine(l);}catch(e){}});PL=[];
+  if(S.lines===false||A.length<30)return;
+  const n=A.length,k=['1w','1M'].includes(S.tf)?3:5,last=A[n-1].c;
+  const ph=[],pl=[];
+  for(let i=k;i<n-1;i++){let isH=true,isL=true;
+    for(let j=Math.max(0,i-k);j<=Math.min(n-1,i+k);j++){if(j===i)continue;if(A[j].h>A[i].h)isH=false;if(A[j].l<A[i].l)isL=false;}
+    if(isH)ph.push(i);if(isL)pl.push(i);}
+  let atr=0;const m=Math.min(14,n-1);for(let i=n-m;i<n;i++)atr+=A[i].h-A[i].l;atr/=m;
+  const W=Math.min(120,n);let hi=n-W,lo=n-W;for(let i=n-W;i<n;i++){if(A[i].h>A[hi].h)hi=i;if(A[i].l<A[lo].l)lo=i;}
+  const add=(p,c,w,st,t)=>PL.push(cs.createPriceLine({price:p,color:c,lineWidth:w,lineStyle:st,axisLabelVisible:true,title:t}));
+  const used=[];
+  if(lo>hi){const ps=ph.filter(i=>i<lo);if(ps.length){const r=A[ps[ps.length-1]].h;add(r,'#f23645',2,0,last>r?'戻り高値(突破)':'戻り高値');used.push(r);}}
+  else{const ps=pl.filter(i=>i<hi);if(ps.length){const r=A[ps[ps.length-1]].l;add(r,'#089981',2,0,last<r?'押し安値(割れ)':'押し安値');used.push(r);}}
+  // clustered support / resistance from pivots
+  const from=Math.max(0,n-300),pts=[...ph.filter(i=>i>=from).map(i=>A[i].h),...pl.filter(i=>i>=from).map(i=>A[i].l)].sort((a,b)=>a-b);
+  const tol=Math.max(atr*.6,last*.003),cl=[];
+  for(const p of pts){const c=cl[cl.length-1];if(c&&p-c.max<=tol){c.sum+=p;c.n++;c.max=p;}else cl.push({sum:p,n:1,max:p});}
+  const lv=cl.map(c=>({p:c.sum/c.n,n:c.n})).filter(c=>c.n>=2&&!used.some(u=>Math.abs(u-c.p)<tol));
+  lv.filter(c=>c.p>last).sort((a,b)=>a.p-b.p).slice(0,2).forEach(c=>add(c.p,'#787b86',1,2,'抵抗'));
+  lv.filter(c=>c.p<last).sort((a,b)=>b.p-a.p).slice(0,2).forEach(c=>add(c.p,'#787b86',1,2,'支持'));
+}
 function draw(keep){
   A=all();closes=A.map(b=>b.c);
   const vr=keep?mc.timeScale().getVisibleLogicalRange():null;
   cs.setData(A.map((b,i)=>({time:i+1,open:b.o,high:b.h,low:b.l,close:b.c})));
   [[r1,S.p1],[r2,S.p2],[r3,S.p3]].forEach(([s,n])=>s.setData(closes.map((v,i)=>{const r=rciAt(closes,i,n);return r==null?{time:i+1}:{time:i+1,value:r};})));
-  setInd();cloud();
+  setInd();cloud();autoLines();
   if(vr){const sh=A.length-shown;mc.timeScale().setVisibleLogicalRange({from:vr.from+sh,to:vr.to+sh});}
   shown=A.length;legend();
 }
@@ -212,6 +236,7 @@ function live(){
     [[r1,S.p1],[r2,S.p2],[r3,S.p3]].forEach(([s,n])=>{const r=rciAt(closes,i,n);if(r!=null)s.update({time:i+1,value:r});});
     updInd(i);
   }
+  if(grew)autoLines();
   shown=A.length;legend();cloud();
 }
 let dayOpen=0,hover=null;
@@ -332,7 +357,7 @@ function zoom(f){
   mc.timeScale().setVisibleLogicalRange({from:A.length+IK.sh+2-w,to:A.length+IK.sh+2});
 }
 function applySpan(){if(!A.length)return;mc.priceScale('right').applyOptions({autoScale:true});const w=Math.max(40,Math.round($('main').clientWidth/6));mc.timeScale().setVisibleLogicalRange({from:A.length-w,to:A.length+IK.sh+2});}
-[['－ 縮小',()=>zoom(2)],['＋ 拡大',()=>zoom(.5)],['最新へ',applySpan],['全体',()=>{mc.priceScale('right').applyOptions({autoScale:true});mc.timeScale().fitContent();}]].forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;$('spans').appendChild(b);});
+[['水平線',function(){S.lines=S.lines===false;save();autoLines();this.classList.toggle('on',S.lines!==false);}],['－ 縮小',()=>zoom(2)],['＋ 拡大',()=>zoom(.5)],['最新へ',applySpan],['全体',()=>{mc.priceScale('right').applyOptions({autoScale:true});mc.timeScale().fitContent();}]].forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;if(l==='水平線'&&S.lines!==false)b.classList.add('on');$('spans').appendChild(b);});
 
 function chips(){
   const c=$('chips');c.innerHTML='';
