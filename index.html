@@ -23,7 +23,10 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
 .lg .m{color:var(--mute)}
 #load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;background:rgba(255,255,255,.85);font-size:14px;color:var(--mute);text-align:center;padding:20px}
 #load.hide{display:none}
-#bar{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}
+#bar{flex:none;display:flex;align-items:center;gap:8px;padding:6px 10px calc(8px + env(safe-area-inset-bottom));background:#fff}
+#spans{flex:none;display:flex;gap:4px;padding:6px 10px 0;border-top:1px solid var(--line)}
+#spans button{flex:1;height:32px;border:0;border-radius:8px;background:none;color:var(--mute);font-size:14px;font-weight:600}
+#spans button.on{background:var(--chip);color:var(--ink)}
 #chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1}
 #chips::-webkit-scrollbar{display:none}
 .chip{flex:none;height:34px;padding:0 12px;border-radius:17px;border:0;background:var(--chip);color:var(--ink);font-size:15px;font-weight:600}
@@ -48,6 +51,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="pane" id="sub"><div class="lg" id="lgS"></div></div>
   <div id="load">読み込み中…</div>
 </div>
+<div id="spans"></div>
 <div id="bar">
   <button class="chip" id="symb">BTCUSDT</button>
   <div id="chips"></div>
@@ -63,13 +67,13 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <button id="clr">保存した過去データを消して取り直す</button>
 </div>
 
-<script src="lw.js"></script>
+<script src="lw.js?v=4"></script>
 <script>
 {
-const DEF={sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000]};
+const DEF={span:'1m',sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000]};
 let S={...DEF};
-try{const j=JSON.parse(localStorage.getItem('rangeRci2')||'null');if(j)S={...DEF,...j};}catch(e){}
-const save=()=>{try{localStorage.setItem('rangeRci2',JSON.stringify(S));}catch(e){}};
+try{const j=JSON.parse(localStorage.getItem('rangeRci3')||'null');if(j)S={...DEF,...j};else{const o=JSON.parse(localStorage.getItem('rangeRci2')||'null');if(o)S={...DEF,sym:o.sym||DEF.sym,rng:o.rng||DEF.rng,pre:o.pre||DEF.pre};}}catch(e){}
+const save=()=>{try{localStorage.setItem('rangeRci3',JSON.stringify(S));}catch(e){}};
 const $=id=>document.getElementById(id);
 const C1='#f23645',C2='#2962ff',C3='#089981';
 const loading=t=>{const l=$('load');if(t){l.textContent=t;l.classList.remove('hide');}else l.classList.add('hide');};
@@ -116,9 +120,10 @@ const mc=LW.createChart($('main'),opt(false));
 const sc=LW.createChart($('sub'),opt(true));sc.applyOptions({rightPriceScale:{scaleMargins:{top:.03,bottom:.03}}});
 const cs=mc.addCandlestickSeries({upColor:'#089981',downColor:'#f23645',borderVisible:false,wickUpColor:'#089981',wickDownColor:'#f23645'});
 const fix={autoscaleInfoProvider:()=>({priceRange:{minValue:-100,maxValue:100}})};
-const ln=c=>sc.addLineSeries({color:c,lineWidth:1.5,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,priceFormat:{type:'price',precision:0,minMove:1},...fix});
+const ln=c=>sc.addLineSeries({color:c,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'price',precision:0,minMove:1},...fix});
 const r1=ln(C1),r2=ln(C2),r3=ln(C3);
-[80,-80].forEach(v=>r1.createPriceLine({price:v,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:false}));
+sc.priceScale('right').applyOptions({textColor:'rgba(0,0,0,0)'});sc.applyOptions({grid:{horzLines:{visible:false}}});
+[80,40,0,-40,-80].forEach(v=>r1.createPriceLine({price:v,color:Math.abs(v)===80?'#787b86':'#eef0f4',lineWidth:1,lineStyle:Math.abs(v)===80?2:0,axisLabelVisible:true,axisLabelColor:'rgba(255,255,255,0)',axisLabelTextColor:'#131722',title:''}));
 let syncing=false;
 const sync=(a,b)=>a.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(syncing||!r)return;syncing=true;b.timeScale().setVisibleLogicalRange(r);syncing=false;});
 sync(mc,sc);sync(sc,mc);
@@ -211,8 +216,7 @@ async function start(){
     IVms=6e4;fine.forEach(feedK);
     cs.applyOptions({priceFormat:{type:'price',precision:D,minMove:1/10**D}});
     draw(false);
-    const n=A.length,w=Math.max(60,Math.round($('main').clientWidth/5));
-    mc.timeScale().setVisibleLogicalRange({from:n-w,to:n+6});
+    applySpan();
     loading('');
     connect(my,Date.now());
   }catch(e){if(my===gen)loading('データを取得できませんでした（'+e.message+'）。通信状況を確認して、画面をタップすると再試行します。');}
@@ -227,6 +231,15 @@ let hid=0;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>30000)start();});
 
 // ---------- UI ----------
+const SPANS=[['1d','1日',864e5],['1w','1週',7*864e5],['1m','1ヶ月',30*864e5],['3m','3ヶ月',91*864e5],['1y','1年',YEAR]];
+function applySpan(){
+  if(!A.length)return;const sp=SPANS.find(x=>x[0]===S.span)||SPANS[2],t0=Date.now()-sp[2];
+  let i=A.findIndex(b=>b.t>=t0);if(i<0)i=A.length-1;i=Math.min(i,A.length-15);
+  mc.timeScale().setVisibleLogicalRange({from:Math.max(-2,i),to:A.length+3});
+  document.querySelectorAll('#spans button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.span));
+}
+SPANS.forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.dataset.k=k;b.onclick=()=>{S.span=k;save();applySpan();};$('spans').appendChild(b);});
+
 function chips(){
   const c=$('chips');c.innerHTML='';
   S.pre.forEach(v=>{const b=document.createElement('button');b.className='chip'+(+v===+S.rng?' on':'');b.textContent=v+'R';b.onclick=()=>{S.rng=v;save();chips();start();};c.appendChild(b);if(b.classList.contains('on'))setTimeout(()=>b.scrollIntoView({inline:'center',block:'nearest'}),0);});
