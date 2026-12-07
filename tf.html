@@ -82,7 +82,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="btns"><button id="vclose" style="background:var(--chip);color:var(--ink)">閉じる</button></div>
 </div>
 <div id="cfg">
-  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.22</small></h3>
+  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.23</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f" style="display:none"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -95,7 +95,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <a href="./?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">レンジ足（RCIだけ）の版を開く</a>
 </div>
 
-<script src="lw.js?v=22"></script>
+<script src="lw.js?v=23"></script>
 <script>
 {
 const DEF={tf:'1d',by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
@@ -395,11 +395,11 @@ function judge(){
     out.push(`<div>線の重なり ${f(sp,'支え','#089981')}　${f(rs,'抵抗','#f23645')}</div>`);
   }
   if(V.bo&&AN.bo){const b=AN.bo,r=rbAt(Date.now());
-    const ps=b.pos?`<b style="color:${b.pos.s>0?'#089981':'#f23645'}">${b.pos.s>0?'ロング':'ショート'}中</b> ${md(b.pos.t)}〜${fn(b.pos.e)}　決済線 <b>${fn(b.exit)}</b>`:'<b>ノーポジ</b>';
-    const rt=r?`2000R中期 ${r.now.toFixed(0)}${r.d>0?'↑ 買いのみ可':r.d<0?'↓ 売りのみ可':'→ 見送り'}`:(S.view.bo?'2000R 計算中…':'');
-    out.push(`<div>ブレイク${b.N} ${ps}</div><div class="m">高 ${fn(b.hi)} / 安 ${fn(b.lo)}　${rt}</div>`);
+    // exit line / N-day high-low / stop are drawn on the chart, so the box keeps only the position and the 2000R verdict
+    const ps=b.pos?`<b style="color:${b.pos.s>0?'#089981':'#f23645'}">${b.pos.s>0?'ロング':'ショート'}中</b> ${md(b.pos.t)}〜${fn(b.pos.e)}`:'<b>ノーポジ</b>';
+    const rt=r?`2000R ${r.d>0?'<b style="color:#089981">↑買いのみ可</b>':r.d<0?'<b style="color:#f23645">↓売りのみ可</b>':'→見送り'}`:'2000R 計算中…';
+    out.push(`<div>ブレイク${b.N} ${ps}　${rt}</div>`);
   }
-  if(V.mtf){const M=mtfSrc();if(M){const k=M.B.length-1,c=cloudAt(M.B,k);if(c)out.push(`<div class="m">${M.name}の雲 ${fn(c[0])}〜${fn(c[1])}（価格は雲の${p>c[1]?'上':p<c[0]?'下':'中'}）</div>`);}}
   el.innerHTML=out.join('');
 }
 function mtfSrc(){if(HTF.key!==S.sym)return null;const r={'1h':1,'2h':1,'3h':1,'4h':2,'1d':3}[S.tf];
