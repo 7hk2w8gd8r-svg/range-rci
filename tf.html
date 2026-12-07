@@ -77,13 +77,13 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="btns"><button id="pclose">閉じる</button><button id="pgo">表示</button></div>
 </div>
 <div id="vw" class="sheet">
-  <h3>表示</h3>
+  <h3 style="display:flex;justify-content:space-between;align-items:center">表示 <a href="./onchain.html?v=29" style="font-size:14px;color:#2962ff;text-decoration:none">オンチェーン一覧へ →</a></h3>
   <div id="vlist"></div>
   <div class="f" style="margin-top:10px"><span>ブレイクN日</span><input id="vN" type="number" inputmode="numeric" placeholder="55"></div>
   <div class="btns"><button id="vclose" style="background:var(--chip);color:var(--ink)">閉じる</button></div>
 </div>
 <div id="cfg">
-  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.28</small></h3>
+  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.29</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f" style="display:none"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -93,11 +93,12 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="f" style="display:none"><span>値幅ボタン</span><input id="pre" placeholder="100,500,1000,2000"></div>
   <div class="btns"><button id="cancel">閉じる</button><button id="ok">保存</button></div>
   <button id="clr">保存した過去データを消して取り直す</button>
+  <a href="./onchain.html?v=29" style="display:block;margin-top:8px;color:#2962ff;font-size:14px;font-weight:700">オンチェーン一覧（MVRV・Puell・ハッシュリボン）を開く</a>
   <a href="./ichimoku.html?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">レンジ足（一目＋EMA）の版を開く</a>
   <a href="./?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">レンジ足（RCIだけ）の版を開く</a>
 </div>
 
-<script src="lw.js?v=28"></script>
+<script src="lw.js?v=29"></script>
 <script>
 {
 const DEF={tf:'1d',by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};

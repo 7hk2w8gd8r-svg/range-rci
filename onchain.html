@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<title>BTC オンチェーン</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="オンチェーン">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#ffffff">
+<style>
+:root{--ink:#131722;--mute:#787b86;--line:#e0e3eb;--chip:#f0f3fa;--up:#089981;--dn:#f23645}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+body{background:#fff;color:var(--ink);font:13px/1.35 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top)}
+#top{flex:none;display:flex;align-items:center;gap:8px;padding:6px 10px}
+#top a{color:#2962ff;text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap}
+#top h1{font-size:15px;margin:0;flex:1}
+#cards{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 10px 6px}
+.cd{background:var(--chip);border-radius:8px;padding:5px 7px;line-height:1.3}
+.cd .k{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd .v{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.cd .s{font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd.hit{background:#e6f4ea}.cd.hot{background:#fdecea}
+#verdict{flex:none;padding:0 10px 6px;font-size:13px}
+#panes{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+.pane{position:relative;min-height:0;border-top:1px solid var(--line)}
+#p0{flex:34}#p1{flex:22}#p2{flex:22}#p3{flex:22}
+.lg{position:absolute;left:4px;top:2px;z-index:3;pointer-events:none;font-size:11.5px;line-height:1.45;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;font-variant-numeric:tabular-nums}
+.lg .m{color:var(--mute)}
+#load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;background:rgba(255,255,255,.88);color:var(--mute);font-size:14px;text-align:center;padding:20px}
+#load.hide{display:none}
+#bar{flex:none;display:flex;gap:4px;padding:6px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#bar button{flex:1;height:34px;border:0;border-radius:8px;background:none;color:var(--mute);font-size:14px;font-weight:600}
+#bar button.on{background:var(--chip);color:var(--ink)}
+</style>
+</head>
+<body>
+<div id="top"><a href="./tf.html?v=29">← チャート</a><h1>BTC オンチェーン</h1><span id="asof" style="color:#787b86;font-size:11px"></span></div>
+<div id="cards"></div>
+<div id="verdict"></div>
+<div id="panes">
+  <div class="pane" id="p0"><div class="lg" id="l0"></div></div>
+  <div class="pane" id="p1"><div class="lg" id="l1"></div></div>
+  <div class="pane" id="p2"><div class="lg" id="l2"></div></div>
+  <div class="pane" id="p3"><div class="lg" id="l3"></div></div>
+  <div id="load">読み込み中…</div>
+</div>
+<div id="bar"></div>
+<script src="lw.js?v=29"></script>
+<script>
+{
+const $=id=>document.getElementById(id),LW=window.LightweightCharts;
+const fmt=(v,d=0)=>v==null||!isFinite(v)?'—':v.toLocaleString('ja-JP',{minimumFractionDigits:d,maximumFractionDigits:d});
+const opt=v=>({autoSize:true,layout:{background:{color:'#fff'},textColor:'#131722',fontSize:10.5,fontFamily:'-apple-system,"Hiragino Sans",sans-serif'},
+  grid:{vertLines:{color:'#f0f3fa'},horzLines:{color:'#f0f3fa'}},rightPriceScale:{borderVisible:false,minimumWidth:62,scaleMargins:{top:.18,bottom:.06}},
+  timeScale:{borderVisible:false,visible:v,rightOffset:4},crosshair:{mode:0},
+  handleScroll:{vertTouchDrag:false,pressedMouseMove:true,horzTouchDrag:true,mouseWheel:true},handleScale:{axisPressedMouseMove:{time:true,price:false},pinch:true,mouseWheel:true},
+  localization:{dateFormat:'yyyy/MM/dd'}});
+const C=[0,1,2,3].map(i=>LW.createChart($('p'+i),opt(i===3)));
+C[0].priceScale('right').applyOptions({mode:1}); // log
+let syncing=false;C.forEach(a=>a.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(syncing||!r)return;syncing=true;C.forEach(b=>b!==a&&b.timeScale().setVisibleLogicalRange(r));syncing=false;}));
+const L=(ch,c,w,st,extra)=>C[ch].addLineSeries({color:c,lineWidth:w||1.5,lineStyle:st||0,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,...(extra||{})});
+const sPrice=L(0,'#131722',1.5),sRP=L(0,'#546e7a',2,0),sW200=L(0,'#ff9800',1.5,0),sRP75=L(0,'#90a4ae',1,2,{lastValueVisible:false});
+const sMV=L(1,'#2962ff',1.5,0,{priceFormat:{type:'price',precision:2,minMove:.01}});
+const sPU=L(2,'#8d6e63',1.5,0,{priceFormat:{type:'price',precision:2,minMove:.01}});
+const sH30=L(3,'#089981',1.5),sH60=L(3,'#f23645',1.5),sHR=null;
+const band=(s,v,c,t)=>s.createPriceLine({price:v,color:c,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:t});
+band(sMV,1,'#089981','1 実現価格');band(sMV,0.75,'#089981','0.75');band(sMV,3.5,'#f23645','3.5 天井圏');
+band(sPU,0.5,'#089981','0.5 底圏');band(sPU,4,'#f23645','4 天井圏');
+let D=[],LIVE=null;
+async function cm(metrics,start){let u=`https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=${metrics}&frequency=1d&start_time=${start}&page_size=10000`,rows=[];
+  while(u){const r=await fetch(u);if(!r.ok)throw new Error('CoinMetrics HTTP '+r.status);const j=await r.json();rows=rows.concat(j.data||[]);u=j.next_page_url;}return rows;}
+const ma=(a,i,n)=>{if(i<n-1)return null;let s=0;for(let k=i-n+1;k<=i;k++){if(a[k]==null)return null;s+=a[k];}return s/n;};
+async function load(){
+  const rows=await cm('PriceUSD,CapMVRVCur,IssTotUSD,HashRate','2012-01-01');
+  const P=rows.map(r=>+r.PriceUSD||null),M=rows.map(r=>+r.CapMVRVCur||null),I=rows.map(r=>+r.IssTotUSD||null),H=rows.map(r=>+r.HashRate||null);
+  // weekly closes for 200-week MA (every 7th day back from each day)
+  D=rows.map((r,i)=>{const t=r.time.slice(0,10);let w=null;if(i>=1393){let s=0;for(let k=0;k<200;k++)s+=P[i-k*7];w=s/200;}
+    const a=ma(I,i,365);return{t,p:P[i],mv:M[i],rp:P[i]&&M[i]?P[i]/M[i]:null,pu:a?I[i]/a:null,h30:ma(H,i,30),h60:ma(H,i,60),w200:w,iss:I[i]&&P[i]?I[i]/P[i]:null,avg:a};});
+  D=D.filter(x=>x.p);
+  // fresher hashrate (mempool.space, daily averages) for the ribbon's latest value
+  let mp=null;try{const h=await fetch('https://mempool.space/api/v1/mining/hashrate/3m').then(r=>r.json());const a=h.hashrates.map(x=>x.avgHashrate),m=n=>a.slice(-n).reduce((x,y)=>x+y,0)/n;mp={r:m(30)/m(60),d:new Date(h.hashrates.at(-1).timestamp*1000).toISOString().slice(5,10)};}catch(e){}
+  // live price
+  let px=null;try{px=+(await fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT').then(r=>r.json())).price;}catch(e){}
+  const last=D[D.length-1],iss=D.slice(-7).reduce((s,x)=>s+(x.iss||0),0)/7;
+  LIVE={px:px||last.p,day:last.t,mv:(px||last.p)/last.rp,pu:iss*(px||last.p)/last.avg,rib:mp?mp.r:last.h30/last.h60,ribDay:mp?mp.d:last.t.slice(5),rp:last.rp,w200:last.w200,pu05:0.5*last.avg/iss};
+  draw();cards();
+}
+function draw(){
+  const v=(k,f)=>D.filter(x=>x[k]!=null).map(x=>({time:x.t,value:f?f(x):x[k]}));
+  sPrice.setData(v('p'));sRP.setData(v('rp'));sRP75.setData(v('rp',x=>x.rp*0.75));sW200.setData(v('w200'));
+  sMV.setData(v('mv'));sPU.setData(v('pu'));
+  sH30.setData(v('h30',x=>x.h30/1e6));sH60.setData(v('h60',x=>x.h60/1e6));
+  // capitulation shading markers: days 30d < 60d
+  const mk=[];let inC=false;D.forEach(x=>{if(x.h30==null||x.h60==null)return;const c=x.h30<x.h60;if(!c&&inC)mk.push({time:x.t,position:'belowBar',color:'#089981',shape:'arrowUp',text:'買'});inC=c;});
+  sH30.setMarkers(mk.slice(-40));
+  setRange(S.range);legend(null);
+}
+function cards(){
+  const z=LIVE,h=(k,v,s,cls)=>`<div class="cd ${cls||''}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  const hits=[z.mv<1,z.pu<0.5,z.rib<1,z.px<z.w200];
+  $('cards').innerHTML=
+    h('MVRV（推定・今）',z.mv.toFixed(2),'底圏<1 / 天井圏>3.5',z.mv<1?'hit':z.mv>3.5?'hot':'')+
+    h('Puell（推定・今）',z.pu.toFixed(2),'底圏<0.5 / 天井圏>4',z.pu<0.5?'hit':z.pu>4?'hot':'')+
+    h('ハッシュリボン',z.rib.toFixed(3),z.rib<1?'投げ売り中（1回復で買い）':'通常',z.rib<1?'hit':'')+
+    h('実現価格',fmt(z.rp),'MVRV=1の価格')+
+    h('200週平均',fmt(z.w200),z.px<z.w200?'価格が下':'価格が上',z.px<z.w200?'hit':'')+
+    h('Puell0.5の価格',fmt(z.pu05),'ここまで下がると底圏');
+  const n=hits.filter(Boolean).length;
+  $('verdict').innerHTML=`価格 <b>${fmt(z.px)}</b>　底の条件 <b style="color:${n>=3?'#089981':'#131722'}">${n}/4</b>　<span class="m" style="color:#787b86">${n>=3?'過去の大底圏。分けて買う時期':n>=2?'底の入口。一部だけ・分けて':'底の条件は少ない'}</span>`;
+  $('asof').textContent=`元データ ${z.day.slice(5)} / リボン ${z.ribDay}`;
+  $('load').classList.add('hide');
+}
+function legend(t){
+  const x=t?D.find(d=>d.t===t):D[D.length-1];if(!x)return;
+  $('l0').innerHTML=`<span class="m">${x.t}</span> 価格 <b>${fmt(x.p)}</b> <span style="color:#546e7a">実現 ${fmt(x.rp)}</span> <span style="color:#ff9800">200週 ${fmt(x.w200)}</span>`;
+  $('l1').innerHTML=`<b style="color:#2962ff">MVRV ${x.mv?x.mv.toFixed(2):'—'}</b> <span class="m">価格÷平均取得単価</span>`;
+  $('l2').innerHTML=`<b style="color:#8d6e63">Puell ${x.pu?x.pu.toFixed(2):'—'}</b> <span class="m">マイナー収入÷1年平均</span>`;
+  $('l3').innerHTML=`ハッシュリボン <b style="color:#089981">30日</b>/<b style="color:#f23645">60日</b> ${x.h30&&x.h60?(x.h30/x.h60).toFixed(3):'—'} <span class="m">緑が赤の下=投げ売り</span>`;
+}
+C.forEach(c=>c.subscribeCrosshairMove(p=>legend(p&&p.time?(typeof p.time==='string'?p.time:`${p.time.year}-${String(p.time.month).padStart(2,'0')}-${String(p.time.day).padStart(2,'0')}`):null)));
+let S={range:'4y'};try{S={...S,...JSON.parse(localStorage.getItem('onchain1')||'{}')};}catch(e){}
+function setRange(k){S.range=k;try{localStorage.setItem('onchain1',JSON.stringify(S));}catch(e){}
+  if(!D.length)return;const days={'1y':365,'4y':1461,'all':1e9}[k],from=D[Math.max(0,D.length-days)].t,to=D[D.length-1].t;
+  C.forEach(c=>c.timeScale().setVisibleRange({from,to}));[...$('bar').children].forEach(b=>b.classList.toggle('on',b.dataset.k===k));}
+[['1y','1年'],['4y','4年'],['all','全体']].forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.dataset.k=k;b.onclick=()=>setRange(k);$('bar').appendChild(b);});
+load().catch(e=>{$('load').textContent='データを取得できませんでした（'+(e.message||e)+'）。タップで再試行';$('load').onclick=()=>{$('load').textContent='読み込み中…';load();};});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&LIVE&&Date.now()-(window._at||0)>6e5){window._at=Date.now();load().catch(()=>{});}});
+}
+</script>
+</body>
+</html>
