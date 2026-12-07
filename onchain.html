@@ -89,7 +89,7 @@ async function load(){
   draw();cards();
 }
 function draw(){
-  const v=(k,f)=>D.filter(x=>x[k]!=null).map(x=>({time:x.t,value:f?f(x):x[k]}));
+  const v=(k,f)=>D.map(x=>x[k]!=null?{time:x.t,value:f?f(x):x[k]}:{time:x.t}); // whitespace keeps every pane on the same bar index (panes are synced by logical range)
   sPrice.setData(v('p'));sRP.setData(v('rp'));sRP75.setData(v('rp',x=>x.rp*0.75));sW200.setData(v('w200'));
   sMV.setData(v('mv'));sPU.setData(v('pu'));
   sH30.setData(v('h30',x=>x.h30/1e6));sH60.setData(v('h60',x=>x.h60/1e6));
