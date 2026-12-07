@@ -19,7 +19,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
 .pane{position:relative;min-height:0}
 #main>div:not(.lg):not(#jd){position:relative;z-index:0}
 #main{flex:63}#sub{flex:37;border-top:1px solid var(--line)}
-.lg{position:absolute;left:4px;top:2px;padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.7);z-index:3;pointer-events:none;font-variant-numeric:tabular-nums;font-size:13px;line-height:1.5}
+.lg{position:absolute;left:4px;top:2px;padding:1px 4px;border-radius:4px;background:none;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;z-index:3;pointer-events:none;font-variant-numeric:tabular-nums;font-size:13px;line-height:1.5}
 .lg .t{font-size:13px;font-weight:600}
 .lg .m{color:var(--mute)}
 #load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;background:rgba(255,255,255,.85);font-size:14px;color:var(--mute);text-align:center;padding:20px}
@@ -49,7 +49,8 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
 .btns button{flex:1;height:44px;border-radius:10px;border:0;font-size:16px;font-weight:700}
 #ok{background:#2962ff;color:#fff}#cancel{background:var(--chip);color:var(--ink)}
 #clr{background:none;border:0;color:var(--mute);font-size:13px;margin-top:10px;padding:6px 0}
-#jd{position:absolute;left:4px;top:26px;z-index:3;pointer-events:none;background:rgba(255,255,255,.86);border-radius:6px;padding:2px 6px;font-size:11.5px;line-height:1.5;font-variant-numeric:tabular-nums;max-width:calc(100% - 80px)}
+#jd{position:absolute;left:4px;top:26px;z-index:3;pointer-events:none;background:none;padding:0 2px;font-size:11.5px;line-height:1.5;font-variant-numeric:tabular-nums;max-width:calc(100% - 80px);text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}
+#jd div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #jd:empty{display:none}
 #jd .m{color:var(--mute)}
 .vrow{display:flex;align-items:center;gap:10px;min-height:42px;font-size:15px;border-bottom:1px solid #f0f3fa}
@@ -82,7 +83,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="btns"><button id="vclose" style="background:var(--chip);color:var(--ink)">閉じる</button></div>
 </div>
 <div id="cfg">
-  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.23</small></h3>
+  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.24</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f" style="display:none"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -95,7 +96,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <a href="./?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">レンジ足（RCIだけ）の版を開く</a>
 </div>
 
-<script src="lw.js?v=23"></script>
+<script src="lw.js?v=24"></script>
 <script>
 {
 const DEF={tf:'1d',by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
@@ -338,12 +339,12 @@ function computeAN(){
   if(HTF.key!==S.sym||!HTF.d||!HTF.w)return;
   const d=HTF.d,w=HTF.w,nd=d.length-1,nw=w.length-1;if(nd<80)return; // closed bars only
   const i=nd-1,k=nw-1,lv=[];
-  const de=emaArr(d.slice(0,nd).map(b=>b.c),12);lv.push({t:'日足EMA12',p:de[i]});
-  if(k>=0){const we=emaArr(w.slice(0,nw).map(b=>b.c),12);lv.push({t:'週足EMA12',p:we[k]});}
-  const c1=cloudAt(d,i);if(c1)lv.push({t:'日足の雲',p:c1[0]},{t:'日足の雲',p:c1[1]});
-  const c2=k>=0?cloudAt(w,k):null;if(c2)lv.push({t:'週足の雲',p:c2[0]},{t:'週足の雲',p:c2[1]});
-  swingsOf(d,nd,3).filter(s=>s.ci<=i&&s.ci>=i-200).forEach(s=>lv.push({t:'日足スイング',p:s.p}));
-  swingsOf(w,nw,2).filter(s=>s.ci<=k&&s.ci>=k-214).forEach(s=>lv.push({t:'週足スイング',p:s.p}));
+  const de=emaArr(d.slice(0,nd).map(b=>b.c),12);lv.push({t:'日EMA',p:de[i]});
+  if(k>=0){const we=emaArr(w.slice(0,nw).map(b=>b.c),12);lv.push({t:'週EMA',p:we[k]});}
+  const c1=cloudAt(d,i);if(c1)lv.push({t:'日雲',p:c1[0]},{t:'日雲',p:c1[1]});
+  const c2=k>=0?cloudAt(w,k):null;if(c2)lv.push({t:'週雲',p:c2[0]},{t:'週雲',p:c2[1]});
+  swingsOf(d,nd,3).filter(s=>s.ci<=i&&s.ci>=i-200).forEach(s=>lv.push({t:'日高安',p:s.p}));
+  swingsOf(w,nw,2).filter(s=>s.ci<=k&&s.ci>=k-214).forEach(s=>lv.push({t:'週高安',p:s.p}));
   AN.fib=fibLevels(S.sym,d,w,nd);AN.fib.forEach(f=>lv.push({t:'フィボ',p:f.p}));
   AN.lv=lv;AN.bo=simBO(d,nd,Math.max(10,S.view.N|0||55));
 }
@@ -392,13 +393,13 @@ function judge(){
     const kinds=s=>{const m=[];for(const L of AN.lv){const x=(p-L.p)/L.p*s;if(x>=-0.005&&x<=0.025&&!m.includes(L.t))m.push(L.t);}return m;};
     const sp=kinds(1),rs=kinds(-1);
     const f=(m,lab,col)=>`<b style="color:${col}">${lab}${m.length}種${m.length>=3?' ★':''}</b>${m.length?' <span class="m">'+m.join('・')+'</span>':''}`;
-    out.push(`<div>線の重なり ${f(sp,'支え','#089981')}　${f(rs,'抵抗','#f23645')}</div>`);
+    out.push(`<div>重なり ${f(sp,'支え','#089981')}　${f(rs,'抵抗','#f23645')}</div>`);
   }
   if(V.bo&&AN.bo){const b=AN.bo,r=rbAt(Date.now());
     // exit line / N-day high-low / stop are drawn on the chart, so the box keeps only the position and the 2000R verdict
-    const ps=b.pos?`<b style="color:${b.pos.s>0?'#089981':'#f23645'}">${b.pos.s>0?'ロング':'ショート'}中</b> ${md(b.pos.t)}〜${fn(b.pos.e)}`:'<b>ノーポジ</b>';
-    const rt=r?`2000R ${r.d>0?'<b style="color:#089981">↑買いのみ可</b>':r.d<0?'<b style="color:#f23645">↓売りのみ可</b>':'→見送り'}`:'2000R 計算中…';
-    out.push(`<div>ブレイク${b.N} ${ps}　${rt}</div>`);
+    const ps=b.pos?`<b style="color:${b.pos.s>0?'#089981':'#f23645'}">${b.pos.s>0?'ロング':'ショート'}中</b> ${md(b.pos.t)}〜${Math.round(b.pos.e).toLocaleString()}`:'<b>ノーポジ</b>';
+    const rt=r?`2000R${r.d>0?'<b style="color:#089981">↑買いのみ</b>':r.d<0?'<b style="color:#f23645">↓売りのみ</b>':'→見送り'}`:'2000R 計算中…';
+    out.push(`<div>ブレイク${b.N} ${ps} ${rt}</div>`);
   }
   el.innerHTML=out.join('');
 }
