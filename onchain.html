@@ -72,13 +72,13 @@ band(sPU,0.5,'#089981','0.5 底圏');band(sPU,4,'#f23645','4 天井圏');
 let D=[],LIVE=null;
 async function cm(metrics,start){let u=`https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=${metrics}&frequency=1d&start_time=${start}&page_size=10000`,rows=[];
   while(u){const r=await fetch(u);if(!r.ok)throw new Error('CoinMetrics HTTP '+r.status);const j=await r.json();rows=rows.concat(j.data||[]);u=j.next_page_url;}return rows;}
-const ma=(a,i,n)=>{if(i<n-1)return null;let s=0;for(let k=i-n+1;k<=i;k++){if(a[k]==null)return null;s+=a[k];}return s/n;};
+const ma=(a,i,n)=>{if(i<n-1)return null;let s=0,c=0;for(let k=i-n+1;k<=i;k++){if(a[k]!=null){s+=a[k];c++;}}return c>=n*0.9?s/c:null;}; // skip missing days
 async function load(){
   const rows=await cm('PriceUSD,CapMVRVCur,IssTotUSD,HashRate','2012-01-01');
   const P=rows.map(r=>+r.PriceUSD||null),M=rows.map(r=>+r.CapMVRVCur||null),I=rows.map(r=>+r.IssTotUSD||null),H=rows.map(r=>+r.HashRate||null);
   // weekly closes for 200-week MA (every 7th day back from each day)
   D=rows.map((r,i)=>{const t=r.time.slice(0,10);let w=null;if(i>=1393){let s=0;for(let k=0;k<200;k++)s+=P[i-k*7];w=s/200;}
-    const a=ma(I,i,365);return{t,p:P[i],mv:M[i],rp:P[i]&&M[i]?P[i]/M[i]:null,pu:a?I[i]/a:null,h30:ma(H,i,30),h60:ma(H,i,60),w200:w,iss:I[i]&&P[i]?I[i]/P[i]:null,avg:a};});
+    const a=ma(I,i,365);return{t,p:P[i],mv:M[i],rp:P[i]&&M[i]?P[i]/M[i]:null,pu:a&&I[i]?I[i]/a:null,h30:ma(H,i,30),h60:ma(H,i,60),w200:w,iss:I[i]&&P[i]?I[i]/P[i]:null,avg:a};});
   D=D.filter(x=>x.p);
   // fresher hashrate (mempool.space, daily averages) for the ribbon's latest value
   let mp=null;try{const h=await fetch('https://mempool.space/api/v1/mining/hashrate/3m').then(r=>r.json());const a=h.hashrates.map(x=>x.avgHashrate),m=n=>a.slice(-n).reduce((x,y)=>x+y,0)/n;const ld=new Date(h.hashrates.at(-1).timestamp*1000).toISOString().slice(0,10);if(a.length>=60&&ld>D[D.length-1].t)mp={r:m(30)/m(60),d:ld.slice(5)};}catch(e){} // use only when newer than Coin Metrics
