@@ -83,10 +83,11 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="btns"><button id="vclose" style="background:var(--chip);color:var(--ink)">閉じる</button></div>
 </div>
 <div id="cfg">
-  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.24</small></h3>
+  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.25</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f" style="display:none"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
+  <div class="f"><span></span><div class="rc"><button type="button" class="chip" id="rciA" style="flex:1;font-size:13px">9-26-52（標準）</button><button type="button" class="chip" id="rciB" style="flex:1;font-size:13px">8-25-47（ミュジニー）</button></div></div>
   <div class="f" style="display:none"><span>表示する年数</span><input id="yrs" type="number" inputmode="numeric" min="1" max="6"></div>
   <div class="f"><span>固定の水平線</span><input id="fix" inputmode="decimal" placeholder="例: 52830,49000,39577"></div>
   <div class="f" style="display:none"><span>値幅ボタン</span><input id="pre" placeholder="100,500,1000,2000"></div>
@@ -96,7 +97,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <a href="./?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">レンジ足（RCIだけ）の版を開く</a>
 </div>
 
-<script src="lw.js?v=24"></script>
+<script src="lw.js?v=25"></script>
 <script>
 {
 const DEF={tf:'1d',by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
@@ -104,7 +105,7 @@ let S={...DEF};
 try{const j=JSON.parse(localStorage.getItem('tfRci1')||localStorage.getItem('rangeRci3')||'null');if(j){if(String(j.pre)==='100,500,1000,2000,3000,5000')j.pre=DEF.pre;S={...DEF,...j};}else{const o=JSON.parse(localStorage.getItem('rangeRci2')||'null');if(o)S={...DEF,sym:o.sym||DEF.sym,rng:o.rng||DEF.rng,pre:o.pre||DEF.pre};}}catch(e){}
 const save=()=>{try{localStorage.setItem('tfRci1',JSON.stringify(S));}catch(e){}};
 // display switches (ver.22). order = priority from the backtest: confluence > breakout > fib > MTF/BTC pair
-S.view={lines:S.lines!==false,conf:true,bo:true,fib:true,mtf:true,pair:false,N:55,...(S.view||{})};
+S.view={lines:S.lines!==false,conf:true,bo:true,fib:true,mtf:true,align:true,pair:false,notify:false,N:55,...(S.view||{})};
 const $=id=>document.getElementById(id);
 const C1='#f23645',C2='#2962ff',C3='#089981';
 const loading=t=>{const l=$('load');if(t){l.textContent=t;l.classList.remove('hide');}else l.classList.add('hide');};
@@ -158,7 +159,7 @@ const mc=LW.createChart($('main'),opt(false));
 const sc=LW.createChart($('sub'),opt(true));sc.applyOptions({handleScroll:{vertTouchDrag:false},handleScale:{axisPressedMouseMove:{time:true,price:false}}});sc.applyOptions({rightPriceScale:{scaleMargins:{top:.03,bottom:.03}}});
 mc.priceScale('right').applyOptions({autoScale:true});
 {let lt=0;$('main').addEventListener('touchend',e=>{const n=Date.now();if(n-lt<300){mc.priceScale('right').applyOptions({autoScale:true});}lt=n;},{passive:true});$('main').addEventListener('dblclick',()=>mc.priceScale('right').applyOptions({autoScale:true}));}
-const IK={t:9,k:26,b:52,sh:26},EP=12;
+const IK={t:9,k:26,b:52,sh:25},EP=12; // TradingView: plotted offset = displacement-1 = 25
 const lnM=(c,w,st)=>mc.addLineSeries({color:c,lineWidth:w,lineStyle:st||0,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
 const sA=lnM('#43a047',1),sB=lnM('#e53935',1),sT=lnM('#2962ff',1),sK=lnM('#b71c1c',1),sC=lnM('#7e57c2',1),sE=lnM('#ff9800',2);
 const cs=mc.addCandlestickSeries({upColor:'#089981',downColor:'#f23645',borderVisible:false,wickUpColor:'#089981',wickDownColor:'#f23645'});
@@ -231,7 +232,8 @@ mc.timeScale().subscribeVisibleLogicalRangeChange(cloud);new ResizeObserver(clou
 // Judged on CLOSED bars by close. Lines are kept for the whole history; once a line is
 // broken by a close it stays as the opposite role (割れた押し安値 -> 抵抗 / 抜けた戻り高値 -> 支持).
 let PL=[];
-const HTF={key:'',d:null,w:null,busy:false,at:0};
+const HTF={key:'',d:null,w:null,h4:null,busy:false,at:0,day:-1};
+const UDAY=()=>Math.floor(Date.now()/864e5); // daily bars close at 00:00 UTC (9:00 JST)
 function structLines(B,tf,closedN,K=2){
   // swing points = K-bar fractals (K=2; weekly uses K=4 for the major structure) (high/low not exceeded by the 2 bars on each side).
   // close below the latest swing low  -> 戻り高値 = highest high since that swing low (start of the down leg)
@@ -254,13 +256,13 @@ function structLines(B,tf,closedN,K=2){
   return{lines:out,trend,active};
 }
 async function loadHTF(){
-  if(!SRC||HTF.busy)return;const key=S.sym;if(HTF.key===key&&HTF.d&&HTF.w&&Date.now()-HTF.at<36e5)return;
+  if(!SRC||HTF.busy)return;const key=S.sym;if(HTF.key===key&&HTF.d&&HTF.w&&Date.now()-HTF.at<36e5&&HTF.day===UDAY())return;
   HTF.busy=true;const my=gen;
   try{
     const get1=async(iv,max)=>{let kl=[];while(kl.length<max){const end=kl.length?kl[0][0]-1:Date.now();const k=await kl1000(SRC,iv,{end});if(!k.length)break;kl=k.concat(kl);if(k.length<990)break;}
       return kl.map(([t,o,h,l,c])=>({t,o,h,l,c}));};
-    const w=await get1('1w',1000),d=await get1('1d',4000);
-    if(my!==gen)return;HTF.key=key;HTF.w=w;HTF.d=d;HTF.at=Date.now();computeAN();autoLines();legend();cloud();loadRB();
+    const w=await get1('1w',1000),d=await get1('1d',4000),h4=await get1('4h',300);
+    if(my!==gen)return;HTF.key=key;HTF.w=w;HTF.d=d;HTF.h4=h4;HTF.at=Date.now();HTF.day=UDAY();computeAN();autoLines();legend();cloud();loadRB();
   }catch(e){}finally{HTF.busy=false;}
 }
 // Musigny's long-standing BTC lines (from his chart images, 2022-2024). Editable in settings.
@@ -274,7 +276,7 @@ function autoLines(){
   const tfName={'1h':'1h','2h':'2h','3h':'3h','4h':'4h','1d':'日','1w':'週','1M':'月'};
   const rank={'1h':1,'2h':1,'3h':1,'4h':2,'1d':3,'1w':4,'1M':5};
   const sets=[{tf:S.tf,B:A,closed:n-1}];  // current timeframe: exclude the forming bar
-  if(HTF.key!==S.sym||Date.now()-HTF.at>36e5)loadHTF();
+  if(HTF.key!==S.sym||Date.now()-HTF.at>36e5||HTF.day!==UDAY())loadHTF();
   if(HTF.key===S.sym){
     if(rank[S.tf]<3&&HTF.d)sets.push({tf:'1d',B:HTF.d,closed:HTF.d.length-1});
     if(rank[S.tf]<4&&HTF.w)sets.push({tf:'1w',B:HTF.w,closed:HTF.w.length-1});
@@ -308,22 +310,22 @@ function autoLines(){
   const ord=(a,b)=>Math.abs(a.p-last)-Math.abs(b.p-last);
   for(const L of cand.filter(L=>L.p>last).sort(ord)){if(shown.filter(x=>x.p>last).length>=5)break;put(L,false);}
   for(const L of cand.filter(L=>L.p<last).sort(ord)){if(shown.filter(x=>x.p<last).length>=4)break;put(L,false);}
-  // 3) fixed lines (his long-standing lines / your own) within ±25% of price
+  // 3) fixed lines (his long-standing lines / your own): all of them
   for(const p of fixedFor(S.sym)){if(near(p))continue;add(p,'#2962ff',1,1,'固定 '+p.toLocaleString());shown.push({p,tf:'fix'});}
   }
   // 4) fib (big / medium / small); ★ where two tiers meet within 0.5%
   if(V.fib&&AN.fib.length){
-    for(const f of AN.fib){if(f.n==='1年'||Math.abs(f.p/last-1)>0.2)continue;
+    for(const f of AN.fib){if(f.n==='1年'||Math.abs(f.p/last-1)>(f.dn?0.12:0.2))continue;
       const star=AN.fib.some(g=>g.n!==f.n&&Math.abs(g.p/f.p-1)<0.005);
-      add(f.p,'#c49000',star?2:1,1,`フィボ${f.n} ${f.r}`+(star?' ★':''));}
+      add(f.p,f.dn?'#00897b':'#c49000',star?2:1,1,`フィボ${f.n} ${f.r}`+(star?' ★':''));}
   }
 }
 // ---------- analysis: confluence count / breakout + 2000R / fib / MTF cloud / BTC pair ----------
 const AN={lv:[],fib:[],bo:null,rb:null,rbKey:'',rbAt:0,rbBusy:false,pair:null};
 const emaArr=(a,n)=>{const k=2/(n+1),o=[a[0]];for(let i=1;i<a.length;i++)o[i]=a[i]*k+o[i-1]*(1-k);return o;};
 const midB=(B,i,n)=>{if(i<n-1)return null;let h=-Infinity,l=Infinity;for(let j=i-n+1;j<=i;j++){if(B[j].h>h)h=B[j].h;if(B[j].l<l)l=B[j].l;}return(h+l)/2;};
-// cloud under bar i = spans computed 26 bars earlier
-const cloudAt=(B,i)=>{const j=i-26;if(j<51)return null;const a=(midB(B,j,9)+midB(B,j,26))/2,b=midB(B,j,52);return[Math.min(a,b),Math.max(a,b)];};
+// cloud under bar i = spans computed 25 bars earlier (TradingView)
+const cloudAt=(B,i)=>{const j=i-IK.sh;if(j<51)return null;const a=(midB(B,j,9)+midB(B,j,26))/2,b=midB(B,j,52);return[Math.min(a,b),Math.max(a,b)];};
 function swingsOf(B,n,K){const o=[];for(let i=K;i<n-K;i++){let hi=true,lo=true;for(let j=i-K;j<=i+K;j++){if(B[j].h>B[i].h)hi=false;if(B[j].l<B[i].l)lo=false;}if(hi)o.push({ci:i+K,p:B[i].h});if(lo)o.push({ci:i+K,p:B[i].l});}return o;}
 const FR=[0.236,0.382,0.5,0.618,0.786];
 function fibLevels(sym,d,w,nd){
@@ -332,7 +334,17 @@ function fibLevels(sym,d,w,nd){
   else tiers.push({n:'大',lo:Math.min(...w.map(b=>b.l)),hi:ath});
   let h1=-Infinity,l1=Infinity;for(let j=Math.max(0,nd-366);j<nd;j++){h1=Math.max(h1,d[j].h);l1=Math.min(l1,d[j].l);}
   tiers.push({n:'1年',lo:l1,hi:h1});
-  const out=[];for(const t of tiers){FR.forEach(r=>out.push({n:t.n,r,p:t.hi-(t.hi-t.lo)*r}));}
+  const out=[];for(const t of tiers){FR.forEach(r=>out.push({n:t.n,r,p:t.hi-(t.hi-t.lo)*r}));
+    if(d[nd-1].c>t.hi&&t.n!=='1年')[1.272,1.618].forEach(e=>out.push({n:t.n,r:e,p:t.lo+(t.hi-t.lo)*e}));} // extensions once 1.0 is passed
+  // down-leg retracements (measured up from the low): ATH -> lowest low since, and the last daily swing high -> that low
+  let ia=0;for(let j=0;j<nd;j++)if(d[j].h>=d[ia].h)ia=j;
+  let il=ia;for(let j=ia;j<nd;j++)if(d[j].l<=d[il].l)il=j;
+  const H=d[ia].h,Lo=d[il].l;
+  if(il>ia&&Lo<H*0.9){
+    FR.forEach(r=>out.push({n:'下落',r,p:Lo+(H-Lo)*r,dn:1}));
+    let sh=-1;for(let j=il-1;j>=Math.max(ia+3,il-120);j--){let ok=true;for(let q=j-3;q<=j+3;q++)if(q!==j&&q>=0&&q<nd&&d[q].h>d[j].h)ok=false;if(ok){sh=j;break;}}
+    if(sh>0&&d[sh].h<H*0.97)FR.forEach(r=>out.push({n:'戻り',r,p:Lo+(d[sh].h-Lo)*r,dn:1}));
+  }
   return out;
 }
 function computeAN(){
@@ -345,22 +357,25 @@ function computeAN(){
   const c2=k>=0?cloudAt(w,k):null;if(c2)lv.push({t:'週雲',p:c2[0]},{t:'週雲',p:c2[1]});
   swingsOf(d,nd,3).filter(s=>s.ci<=i&&s.ci>=i-200).forEach(s=>lv.push({t:'日高安',p:s.p}));
   swingsOf(w,nw,2).filter(s=>s.ci<=k&&s.ci>=k-214).forEach(s=>lv.push({t:'週高安',p:s.p}));
-  AN.fib=fibLevels(S.sym,d,w,nd);AN.fib.forEach(f=>lv.push({t:'フィボ',p:f.p}));
+  AN.fib=fibLevels(S.sym,d,w,nd);AN.fib.filter(f=>f.n==='1年').forEach(f=>lv.push({t:'フィボ',p:f.p})); // same as the backtest: 1-year fib only
   AN.lv=lv;AN.bo=simBO(d,nd,Math.max(10,S.view.N|0||55));
+  const dirOf=(B,n)=>{if(!B||n<12)return null;const c=B.slice(0,n).map(b=>b.c),a=rciAt(c,n-1,9),b=rciAt(c,n-2,9);return a==null||b==null?null:{v:a,d:Math.sign(a-b),b};};
+  AN.al={w:dirOf(w,nw),d:dirOf(d,nd),h4:HTF.h4?dirOf(HTF.h4,HTF.h4.length-1):null};
+  notifyTurn();
 }
 // range bars from hourly O-L-H-C (same as the backtest). 2000R ≈ 4% of price for BTC
 function buildRB(kl,pct){const bars=[],tm=[];let o=kl[0][4],hi=o,lo=o;
   for(const [t,O,Hh,Ll,Cc] of kl){const seq=Cc>=O?[O,Ll,Hh,Cc]:[O,Hh,Ll,Cc];
     for(const p of seq){let R=o*pct;hi=Math.max(hi,p);lo=Math.min(lo,p);
       while(hi-lo>=R){o=p>=o?lo+R:hi-R;bars.push(o);tm.push(t+36e5);R=o*pct;hi=Math.max(o,p);lo=Math.min(o,p);}}}
-  return{tm,bars,r26:bars.map((v,i)=>rciAt(bars,i,26))};}
+  return{tm,bars,r9:bars.map((v,i)=>rciAt(bars,i,9)),r26:bars.map((v,i)=>rciAt(bars,i,26)),e12:bars.length?emaArr(bars,12):[]};}
 function rbAt(time){const R=AN.rb;if(!R)return null;let a=0,b=R.tm.length-1,k=-1;while(a<=b){const m=(a+b)>>1;if(R.tm[m]<=time){k=m;a=m+1;}else b=m-1;}
   if(k<3||R.r26[k]==null||R.r26[k-3]==null)return null;return{now:R.r26[k],d:R.r26[k]-R.r26[k-3]};}
 async function loadRB(){
-  if(!SRC||AN.rbBusy||!S.view.bo)return;const key=S.sym;if(AN.rbKey===key&&Date.now()-AN.rbAt<36e5)return;
+  if(!SRC||AN.rbBusy||!(S.view.bo||S.view.align))return;const key=S.sym;if(AN.rbKey===key&&Date.now()-AN.rbAt<9e5)return;
   AN.rbBusy=true;const my=gen;
   try{let kl=[];for(let q=0;q<12;q++){const end=kl.length?kl[0][0]-1:Date.now();const k=await kl1000(SRC,'1h',{end});if(my!==gen)return;if(!k.length)break;kl=k.concat(kl);if(k.length<990)break;}
-    if(kl.length<500)return;AN.rb=buildRB(kl,0.04);AN.rbKey=key;AN.rbAt=Date.now();computeAN();autoLines();legend();
+    if(kl.length<500)return;AN.rb=buildRB(kl,0.04);AN.rb2=buildRB(kl,0.02);AN.rbKey=key;AN.rbAt=Date.now();computeAN();autoLines();legend();
   }catch(e){}finally{AN.rbBusy=false;}
 }
 // Donchian breakout on closed daily bars: close beyond N-day high/low -> enter next open,
@@ -379,19 +394,18 @@ function simBO(d,nd,N){
     if(pos)continue;
     const up=b.c>hiN(i,N),dn=b.c<loN(i,N);if(!up&&!dn)continue;
     const s=up?1:-1,f=rbAt(b.t+864e5);if(f&&f.d*s<=0)continue;
-    const e=d[i+1].o;pos={s,ei:i+1,t:d[i+1].t,e,stop:e-s*2*atr[i],f:!!f};
+    const e=d[i+1].o;pos={s,ei:i+1,t:d[i+1].t,e,stop:e-s*2*atr[i],stop0:e-s*2*atr[i],f:!!f};
   }
-  return{N,pos,hi:hiN(nd,N),lo:loN(nd,N),exit:pos?(pos.s>0?loN(nd,h2):hiN(nd,h2)):null,last:tr[tr.length-1]||null};
+  return{N,pos,tr,hi:hiN(nd,N),lo:loN(nd,N),exit:pos?(pos.s>0?loN(nd,h2):hiN(nd,h2)):null,last:tr[tr.length-1]||null};
 }
 const md=ms=>{const x=new Date(ms);return`${x.getMonth()+1}/${x.getDate()}`;};
 function judge(){
   const el=$('jd'),V=S.view;if(!el)return;
-  if(!(V.conf||V.bo||V.mtf)||!A.length){el.innerHTML='';return;}
+  if(!(V.conf||V.bo||V.align)||!A.length){el.innerHTML='';return;}
   if(HTF.key!==S.sym||!AN.lv.length){el.innerHTML='<span class="m">日足・週足を読み込み中…</span>';return;}
   const p=A[A.length-1].c,out=[];
   if(V.conf){
-    const kinds=s=>{const m=[];for(const L of AN.lv){const x=(p-L.p)/L.p*s;if(x>=-0.005&&x<=0.025&&!m.includes(L.t))m.push(L.t);}return m;};
-    const sp=kinds(1),rs=kinds(-1);
+    const sp=kindsAt(p,1),rs=kindsAt(p,-1);
     const f=(m,lab,col)=>`<b style="color:${col}">${lab}${m.length}種${m.length>=3?' ★':''}</b>${m.length?' <span class="m">'+m.join('・')+'</span>':''}`;
     out.push(`<div>重なり ${f(sp,'支え','#089981')}　${f(rs,'抵抗','#f23645')}</div>`);
   }
@@ -401,8 +415,35 @@ function judge(){
     const rt=r?`2000R${r.d>0?'<b style="color:#089981">↑買いのみ</b>':r.d<0?'<b style="color:#f23645">↓売りのみ</b>':'→見送り'}`:'2000R 計算中…';
     out.push(`<div>ブレイク${b.N} ${ps} ${rt}</div>`);
   }
+  if(V.align){const a=AN.al,ar=x=>!x?'–':x.d>0?'<b style="color:#089981">↑</b>':x.d<0?'<b style="color:#f23645">↓</b>':'→';
+    const ds=a?[a.w,a.d,a.h4].map(x=>x?x.d:0):[],all=ds.length&&ds.every(x=>x===ds[0]&&x!==0);
+    const vd=!a?'':all?(ds[0]>0?'<b style="color:#089981">揃い買い</b>':'<b style="color:#f23645">揃い売り</b>'):'<b>矛盾→見送り</b>';
+    const c=r1000();
+    out.push(`<div>週${ar(a&&a.w)}日${ar(a&&a.d)}4h${ar(a&&a.h4)} ${vd}${c?`　1000R 売${c.s}/3・買${c.b}/3`:''}</div>`);}
   el.innerHTML=out.join('');
 }
+// kinds of level behind price p: side 1 = support below (long), -1 = resistance above (short)
+function kindsAt(p,s){const m=[];for(const L of AN.lv){const x=(p-L.p)/L.p*s;if(x>=-0.005&&x<=0.025&&!m.includes(L.t))m.push(L.t);}return m;}
+// the three range-bar conditions from the sell plan (mirror for buys):
+// 1000R closed below its EMA12 / 1000R mid line not rising / 2000R short line falling
+function r1000(){const A2=AN.rb2,A4=AN.rb;if(!A2||!A4)return null;const k=A2.bars.length-1,j=A4.bars.length-1;if(k<30||j<2)return null;
+  const below=A2.bars[k]<A2.e12[k],m=A2.r26[k]-A2.r26[k-1],q=A4.r9[j]-A4.r9[j-1];
+  return{s:(below?1:0)+(m<=0?1:0)+(q<0?1:0),b:(!below?1:0)+(m>=0?1:0)+(q>0?1:0)};}
+// notifications while the page is open
+const NT=(()=>{try{return JSON.parse(localStorage.getItem('tfNotified')||'{}');}catch(e){return{};}})();
+function notify(key,title,body){if(!S.view.notify||NT[key])return;NT[key]=Date.now();try{localStorage.setItem('tfNotified',JSON.stringify(NT));}catch(e){}
+  try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body});}catch(e){}}
+function notifyTurn(){const a=AN.al;if(!a||!a.d||!HTF.d)return;const day=new Date(HTF.d[HTF.d.length-1].t).toISOString().slice(0,10);
+  if(a.d.b<=-40&&a.d.v-a.d.b>=10)notify(S.sym+'turnU'+day,`${S.sym} 日足短期線が下の端から折り返し`,`RCI ${a.d.b.toFixed(0)}→${a.d.v.toFixed(0)}`);
+  if(a.d.b>=40&&a.d.b-a.d.v>=10)notify(S.sym+'turnD'+day,`${S.sym} 日足短期線が上の端から折り返し`,`RCI ${a.d.b.toFixed(0)}→${a.d.v.toFixed(0)}`);}
+let lastNC=0;
+function notifyLive(){if(!S.view.notify||!A.length||!AN.lv.length||Date.now()-lastNC<1e4)return;lastNC=Date.now();
+  const p=A[A.length-1].c,day=new Date().toISOString().slice(0,10),hr=new Date().toISOString().slice(0,13);
+  const b=AN.bo;if(b){if(p>b.hi)notify(S.sym+'boU'+day,`${S.sym} ${b.N}日高値を上抜け中`,`${fn(p)} > ${fn(b.hi)}（日足の終値で確定）`);
+    if(p<b.lo)notify(S.sym+'boD'+day,`${S.sym} ${b.N}日安値を下抜け中`,`${fn(p)} < ${fn(b.lo)}（日足の終値で確定）`);}
+  const sp=kindsAt(p,1),rs=kindsAt(p,-1);
+  if(sp.length>=3)notify(S.sym+'cfS'+hr,`${S.sym} 支え${sp.length}種 ★`,sp.join('・'));
+  if(rs.length>=3)notify(S.sym+'cfR'+hr,`${S.sym} 抵抗${rs.length}種 ★`,rs.join('・'));}
 function mtfSrc(){if(HTF.key!==S.sym)return null;const r={'1h':1,'2h':1,'3h':1,'4h':2,'1d':3}[S.tf];
   if(r&&r<3&&HTF.d)return{B:HTF.d,name:'日足'};if(r===3&&HTF.w)return{B:HTF.w,name:'週足'};return null;}
 function idxAt(B,t){let a=0,b=B.length-1,k=-1;while(a<=b){const m=(a+b)>>1;if(B[m].t<=t){k=m;a=m+1;}else b=m-1;}return k;}
@@ -441,9 +482,10 @@ function live(){
     updInd(i);
   }
   if(grew)autoLines();
+  notifyLive();
   shown=A.length;legend();cloud();
 }
-let dayOpen=0,hover=null;
+let dayOpen=0,hover=null,hoverP=null;
 function legend(){
   if(!A.length)return;const i=hover!=null&&hover>=0&&hover<A.length?hover:A.length-1,b=A[i],last=A[A.length-1].c;
   const ch=dayOpen?(last/dayOpen-1)*100:0,col=ch>=0?'var(--up)':'var(--dn)',bc=b.c>=b.o?'var(--up)':'var(--dn)';
@@ -452,12 +494,13 @@ function legend(){
     `<div class="m">始<b style="color:${bc}">${fn(b.o)}</b> 高<b style="color:${bc}">${fn(b.h)}</b> 安<b style="color:${bc}">${fn(b.l)}</b> 終<b style="color:${bc}">${fn(b.c)}</b></div>`+
     `<div class="m"><span style="color:#ff9800">EMA${EP} <b>${fn(ema[i])}</b></span>　<span style="color:#2962ff">転換 ${fn(tk(i))}</span>　<span style="color:#b71c1c">基準 ${fn(kj(i))}</span></div>`+
     `<div class="m"><span style="color:#43a047">先行A ${fn(i-IK.sh>=0?spA(i-IK.sh):null)}</span>　<span style="color:#e53935">先行B ${fn(i-IK.sh>=0?spB(i-IK.sh):null)}</span></div>`+
+    (S.view.conf&&AN.lv.length&&hoverP!=null?(()=>{const s=hoverP>last?-1:1,m=kindsAt(hoverP,s);return `<div>指の価格 <b>${fn(hoverP)}</b> ${s<0?'抵抗':'支え'}<b style="color:${s<0?'#f23645':'#089981'}">${m.length}種${m.length>=3?' ★':''}</b> <span class="m">${m.join('・')}</span></div>`;})():'')+
     `<div class="m">${fT(b.t)}　全${A.length.toLocaleString()}本（${new Date(A[0].t).getFullYear()}/${new Date(A[0].t).getMonth()+1}〜）</div>`:`<div class="t">${(STK.find(x=>x[0]+'USDT'===S.sym)||[0,S.sym.replace(/USDT$/,'')])[1]} <span class="m">${TF()[1]}</span></div>`;
   const rs=rciSrc(),rv=n=>{const r=rciAt(rs,i,n);return r==null?'—':r.toFixed(1);};
   judge();
   $('lgS').innerHTML=`<span class="m">${pairOn()?'<b style="color:#c49000">BTC建て</b> ':''}RCI3lines ${S.p1} ${S.p2} ${S.p3}</span>　<b style="color:${C1}">${rv(S.p1)}</b>　<b style="color:${C2}">${rv(S.p2)}</b>　<b style="color:${C3}">${rv(S.p3)}</b>`;
 }
-const onMove=p=>{hover=p&&p.time?p.time-1:null;$('jd').style.visibility=hover!=null?'hidden':'';legend();cloud();};
+const onMove=p=>{hover=p&&p.time?p.time-1:null;hoverP=p&&p.point?cs.coordinateToPrice(p.point.y):null;$('jd').style.visibility=hover!=null?'hidden':'';legend();cloud();};
 mc.subscribeCrosshairMove(onMove);sc.subscribeCrosshairMove(onMove);
 
 // ---------- storage (past data cache) ----------
@@ -540,7 +583,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.no
 
 // ---------- UI ----------
 const SYMS=['BTC','ETH','SOL','XRP','HYPE','ZEC','BNB','DOGE','ADA','AVAX','LINK','SUI','TRX','LTC','DOT','TON','PEPE','SHIB'];
-const STK=[['NVDA','NVIDIA'],['SNDK','サンディスク'],['SKHY','SKハイニックス'],['KIOXIA','キオクシア']];
+const STK=[['NVDA','NVIDIA'],['MU','マイクロン'],['AMD','AMD'],['SNDK','サンディスク'],['SKHY','SKハイニックス'],['KIOXIA','キオクシア']];
 function switchSym(sym){
   sym=sym.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!sym)return;if(!/USDT$|USDC$|BTC$|JPY$|FDUSD$/.test(sym))sym+='USDT';
   S.by[S.sym]={rng:S.rng,pre:S.pre};S.sym=sym;
@@ -583,17 +626,27 @@ const VOPT=[['conf','線の重なりの数','価格の-0.5〜+2.5%にある線�
   ['bo','ブレイクアウトの線と2000R判定','N日高値・安値、N/2日の決済線、2000R（4%）中期線の向き'],
   ['fib','フィボ（大・中・小）','2本以上が0.5%以内で重なる所は★'],
   ['mtf','上位足の雲','4時間足以下は日足の雲、日足は週足の雲を青い点線で'],
+  ['align','週・日・4時間の向きと1000R条件','短期線の向きが揃っているか。1000Rの3条件（1000RがEMA12の下/上、1000R中期線、2000R短期線）'],
   ['pair','RCIをBTC建てで表示','アルトのみ。ETH/BTCなどの強さを見る'],
+  ['notify','通知（このページを開いている間）','ブレイク、★の場所、日足短期線の端からの折り返し'],
   ['lines','水平線（戻り高値・押し安値・固定線）','']];
 function openView(){const l=$('vlist');l.innerHTML='';
   VOPT.forEach(([k,t,sub])=>{const r=document.createElement('label');r.className='vrow';
     r.innerHTML=`<input type="checkbox" ${S.view[k]?'checked':''}><div>${t}${sub?`<small>${sub}</small>`:''}</div>`;
     r.querySelector('input').onchange=e=>{S.view[k]=e.target.checked;if(k==='lines')S.lines=S.view.lines;save();
-      if(k==='bo')loadRB();if(k==='pair'){if(S.view.pair)loadPair(gen);draw(true);}else{autoLines();legend();cloud();}};
+      if(k==='notify'&&S.view.notify){try{Notification.requestPermission();}catch(e){}}
+      if(k==='bo'||k==='align')loadRB();if(k==='pair'){if(S.view.pair)loadPair(gen);draw(true);}else{autoLines();legend();cloud();}};
     l.appendChild(r);});
+  const b=AN.bo;if(b&&b.tr&&b.tr.length){const t=b.tr.slice(-12).reverse(),all=b.tr,rr=x=>(x.x-x.e)*x.s/Math.abs(x.e-x.stop0);
+    const w=all.filter(x=>rr(x)>0).length,tot=all.reduce((a,x)=>a+rr(x),0);
+    const box=document.createElement('div');box.style.cssText='margin-top:10px;font-size:13px;max-height:30vh;overflow:auto';
+    box.innerHTML=`<b>ブレイク${b.N}日の過去の合図</b> <span style="color:#787b86">全${all.length}回・勝率${Math.round(w/all.length*100)}%・合計${tot.toFixed(1)}R（手数料抜き）</span>`+
+      t.map(x=>{const r=rr(x);return `<div style="display:flex;gap:8px;border-bottom:1px solid #f0f3fa;padding:3px 0"><span style="width:5.5em">${new Date(x.t).toLocaleDateString('ja-JP',{year:'2-digit',month:'numeric',day:'numeric'})}</span><span style="width:3em;color:${x.s>0?'#089981':'#f23645'}">${x.s>0?'買い':'売り'}</span><span style="flex:1">${Math.round(x.e).toLocaleString()}→${Math.round(x.x).toLocaleString()}</span><b style="color:${r>0?'#089981':'#f23645'}">${r>0?'+':''}${r.toFixed(1)}R</b></div>`;}).join('');
+    l.appendChild(box);}
   $('vN').value=S.view.N;$('vw').classList.add('open');}
 $('vN').onchange=()=>{const v=parseInt($('vN').value);if(v>=10&&v<=200){S.view.N=v;save();computeAN();autoLines();legend();}};
 $('vclose').onclick=()=>$('vw').classList.remove('open');
+[['rciA',[9,26,52]],['rciB',[8,25,47]]].forEach(([id,v])=>$(id).onclick=()=>{$('p1').value=v[0];$('p2').value=v[1];$('p3').value=v[2];});
 $('clr').onclick=async()=>{await dclear();$('cfg').classList.remove('open');start();};
 chips();start();
 }
