@@ -81,7 +81,7 @@ async function load(){
     const a=ma(I,i,365);return{t,p:P[i],mv:M[i],rp:P[i]&&M[i]?P[i]/M[i]:null,pu:a?I[i]/a:null,h30:ma(H,i,30),h60:ma(H,i,60),w200:w,iss:I[i]&&P[i]?I[i]/P[i]:null,avg:a};});
   D=D.filter(x=>x.p);
   // fresher hashrate (mempool.space, daily averages) for the ribbon's latest value
-  let mp=null;try{const h=await fetch('https://mempool.space/api/v1/mining/hashrate/3m').then(r=>r.json());const a=h.hashrates.map(x=>x.avgHashrate),m=n=>a.slice(-n).reduce((x,y)=>x+y,0)/n;mp={r:m(30)/m(60),d:new Date(h.hashrates.at(-1).timestamp*1000).toISOString().slice(5,10)};}catch(e){}
+  let mp=null;try{const h=await fetch('https://mempool.space/api/v1/mining/hashrate/3m').then(r=>r.json());const a=h.hashrates.map(x=>x.avgHashrate),m=n=>a.slice(-n).reduce((x,y)=>x+y,0)/n;const ld=new Date(h.hashrates.at(-1).timestamp*1000).toISOString().slice(0,10);if(a.length>=60&&ld>D[D.length-1].t)mp={r:m(30)/m(60),d:ld.slice(5)};}catch(e){} // use only when newer than Coin Metrics
   // live price
   let px=null;try{px=+(await fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT').then(r=>r.json())).price;}catch(e){}
   const last=D[D.length-1],iss=D.slice(-7).reduce((s,x)=>s+(x.iss||0),0)/7;
