@@ -83,7 +83,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="btns"><button id="vclose" style="background:var(--chip);color:var(--ink)">閉じる</button></div>
 </div>
 <div id="cfg">
-  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.26</small></h3>
+  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.27</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f" style="display:none"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -97,7 +97,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <a href="./?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">レンジ足（RCIだけ）の版を開く</a>
 </div>
 
-<script src="lw.js?v=26"></script>
+<script src="lw.js?v=27"></script>
 <script>
 {
 const DEF={tf:'1d',by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
@@ -364,8 +364,8 @@ function computeAN(){
   if(k>=0){const we=emaArr(w.slice(0,nw).map(b=>b.c),12);lv.push({t:'週EMA',p:we[k]});}
   const c1=cloudAt(d,i);if(c1)lv.push({t:'日雲',p:c1[0]},{t:'日雲',p:c1[1]});
   const c2=k>=0?cloudAt(w,k):null;if(c2)lv.push({t:'週雲',p:c2[0]},{t:'週雲',p:c2[1]});
-  swingsOf(d,nd,3).filter(s=>s.ci<=i&&s.ci>=i-200).forEach(s=>lv.push({t:'高安',p:s.p}));
-  swingsOf(w,nw,2).filter(s=>s.ci<=k&&s.ci>=k-214).forEach(s=>lv.push({t:'高安',p:s.p}));
+  swingsOf(d,nd,3).filter(s=>s.ci<=i&&s.ci>=i-200).forEach(s=>lv.push({t:'日高安',p:s.p}));
+  swingsOf(w,nw,2).filter(s=>s.ci<=k&&s.ci>=k-214).forEach(s=>lv.push({t:'週高安',p:s.p}));
   AN.fib=fibLevels(S.sym,d,w,nd);AN.fib.filter(f=>f.n==='1年').forEach(f=>lv.push({t:'フィボ',p:f.p})); // same as the backtest: 1-year fib only
   AN.lv=lv;AN.bo=simBO(d,nd,Math.max(10,S.view.N|0||55));
   // week = direction of weekly EMA12 (the backtested filter), day = short line turning from the opposite end, 4h = timing only
@@ -416,32 +416,28 @@ function judge(){
   const el=$('jd'),V=S.view;if(!el)return;
   if(!(V.conf||V.bo||V.align)||!A.length){el.innerHTML='';return;}
   if(HTF.key!==S.sym||!AN.lv.length){el.innerHTML='<span class="m">日足・週足を読み込み中…</span>';return;}
-  const p=A[A.length-1].c,out=[];
-  if(V.conf){
-    const sp=kindsAt(p,1),rs=kindsAt(p,-1);
-    const f=(m,lab,col)=>`<b style="color:${col}">${lab}${m.length}種${m.length>=3?' ★':''}</b>${m.length?' <span class="m">'+m.join('・')+'</span>':''}`;
-    out.push(`<div>重なり ${f(sp,'支え','#089981')}　${f(rs,'抵抗','#f23645')}</div>`);
-  }
+  const p=A[A.length-1].c,G='#089981',Rd='#f23645',l1=[],l2=[];
+  const ar=x=>!x?'–':x.d>0?`<b style="color:${G}">↑</b>`:x.d<0?`<b style="color:${Rd}">↓</b>`:'→';
+  // line 1: where price stands (overlap) + which side to trade (weekly EMA / daily short line)
+  if(V.conf){const sp=kindsAt(p,1),rs=kindsAt(p,-1),f=(m,lab,col)=>`<b style="color:${col}">${lab}${m.length}${m.length>=3?'★':''}</b>`;
+    l1.push(`重なり ${f(sp,'支え',G)} ${f(rs,'抵抗',Rd)}`);}
+  const a=AN.al;
+  if(V.align&&a)l1.push(`週EMA${ar(a.w)} 日${a.d?Math.round(a.d.v):'–'}${ar(a.d)} ${alignVerdict(a)}`);
+  // line 2: breakout position + 2000R, then 4h timing and 1000R conditions
   if(V.bo&&AN.bo){const b=AN.bo,r=rbAt(Date.now());
-    // exit line / N-day high-low / stop are drawn on the chart, so the box keeps only the position and the 2000R verdict
-    const ps=b.pos?`<b style="color:${b.pos.s>0?'#089981':'#f23645'}">${b.pos.s>0?'ロング':'ショート'}中</b> ${md(b.pos.t)}〜${Math.round(b.pos.e).toLocaleString()}`:'<b>ノーポジ</b>';
-    const rt=r?`2000R${r.d>0?'<b style="color:#089981">↑買いのみ</b>':r.d<0?'<b style="color:#f23645">↓売りのみ</b>':'→見送り'}`:'2000R 計算中…';
-    out.push(`<div>ブレイク${b.N} ${ps} ${rt}</div>`);
-  }
-  if(V.align){const a=AN.al,ar=x=>!x?'–':x.d>0?'<b style="color:#089981">↑</b>':x.d<0?'<b style="color:#f23645">↓</b>':'→';
-    const vd=alignVerdict(a);
-    const c=r1000();
-    const nv=x=>x?Math.round(x.v):'–';
-    out.push(`<div>週EMA${ar(a&&a.w)} 日${nv(a&&a.d)}${ar(a&&a.d)} ${vd}</div><div class="m">4h ${nv(a&&a.h4)}${ar(a&&a.h4)}（タイミング）${c?`　1000R 売${c.s}/3・買${c.b}/3`:''}</div>`);}
+    l2.push(`ブレイク${b.N} `+(b.pos?`<b style="color:${b.pos.s>0?G:Rd}">${b.pos.s>0?'買':'売'}中</b>${md(b.pos.t)}`:'<b>なし</b>'));
+    l2.push(r?`2000R${r.d>0?`<b style="color:${G}">↑買のみ</b>`:r.d<0?`<b style="color:${Rd}">↓売のみ</b>`:'→見送り'}`:'2000R…');}
+  if(V.align&&a){const c=r1000();l2.push(`<span class="m">4h${a.h4?Math.round(a.h4.v):'–'}</span>${ar(a.h4)}`+(c?`<span class="m"> 1000R売${c.s}買${c.b}</span>`:''));}
+  const out=[l1,l2].filter(x=>x.length).map(x=>`<div>${x.join(' ')}</div>`);
   el.innerHTML=out.join('');
 }
 // verdict: weekly EMA12 sets the side; the daily short line must come back from the opposite end (beyond ±40) and turn
-function alignVerdict(a){if(!a||!a.w||!a.d)return'';const s=a.w.d,x=a.d,G='#089981',Rr='#f23645';
-  if(!s)return'<b>週が横ばい→見送り</b>';
-  const side=s>0?'買い':'売り',col=s>0?G:Rr,far=s>0?x.lo<=-40:x.hi>=40,turned=s>0?x.d>0:x.d<0,atEnd=s>0?x.v>=40:x.v<=-40;
-  if(far&&turned)return`<b style="color:${col}">${side}の形（日足が${s>0?'下':'上'}の端から折れ）</b>`;
-  if(atEnd)return`<b>日足が${s>0?'上':'下'}の端→${s>0?'買わない':'売らない'}・待つ</b>`;
-  return`<span class="m">${side}待ち：日足短期線が${s>0?'下':'上'}の端(${s>0?'-40':'+40'}外)から折れるまで</span>`;}
+function alignVerdict(a){if(!a||!a.w||!a.d)return'';const s=a.w.d,x=a.d;
+  if(!s)return'<b>週横ばい→見送り</b>';
+  const side=s>0?'買い':'売り',col=s>0?'#089981':'#f23645',far=s>0?x.lo<=-40:x.hi>=40,turned=s>0?x.d>0:x.d<0,atEnd=s>0?x.v>=40:x.v<=-40;
+  if(far&&turned)return`<b style="color:${col}">${side}の形★</b>`;
+  if(atEnd)return`<b>待つ</b><span class="m">（日足${s>0?'上':'下'}端）</span>`;
+  return`<span class="m">${side}待ち</span>`;}
 // kinds of level behind price p: side 1 = support below (long), -1 = resistance above (short)
 function kindsAt(p,s){const m=[];for(const L of AN.lv){const x=(p-L.p)/L.p*s;if(x>=-0.005&&x<=0.025&&!m.includes(L.t))m.push(L.t);}return m;}
 // the three range-bar conditions from the sell plan (mirror for buys):
