@@ -83,7 +83,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="btns"><button id="vclose" style="background:var(--chip);color:var(--ink)">閉じる</button></div>
 </div>
 <div id="cfg">
-  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.27</small></h3>
+  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.28</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f" style="display:none"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -97,7 +97,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <a href="./?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">レンジ足（RCIだけ）の版を開く</a>
 </div>
 
-<script src="lw.js?v=27"></script>
+<script src="lw.js?v=28"></script>
 <script>
 {
 const DEF={tf:'1d',by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
@@ -105,7 +105,7 @@ let S={...DEF};
 try{const j=JSON.parse(localStorage.getItem('tfRci1')||localStorage.getItem('rangeRci3')||'null');if(j){if(String(j.pre)==='100,500,1000,2000,3000,5000')j.pre=DEF.pre;S={...DEF,...j};}else{const o=JSON.parse(localStorage.getItem('rangeRci2')||'null');if(o)S={...DEF,sym:o.sym||DEF.sym,rng:o.rng||DEF.rng,pre:o.pre||DEF.pre};}}catch(e){}
 const save=()=>{try{localStorage.setItem('tfRci1',JSON.stringify(S));}catch(e){}};
 // display switches (ver.22). order = priority from the backtest: confluence > breakout > fib > MTF/BTC pair
-S.view={lines:S.lines!==false,conf:true,bo:true,fib:true,mtf:true,align:true,pair:false,notify:false,N:55,...(S.view||{})};
+S.view={lines:S.lines!==false,conf:true,bo:true,fib:true,mtf:true,align:true,chain:true,pair:false,notify:false,N:55,...(S.view||{})};
 const $=id=>document.getElementById(id);
 const C1='#f23645',C2='#2962ff',C3='#089981';
 const loading=t=>{const l=$('load');if(t){l.textContent=t;l.classList.remove('hide');}else l.classList.add('hide');};
@@ -319,6 +319,12 @@ function autoLines(){
       const star=AN.fib.some(g=>g.n!==f.n&&Math.abs(g.p/f.p-1)<0.005);
       add(f.p,f.dn?'#00897b':'#c49000',star?2:1,1,`フィボ${f.n} ${f.r}`+(star?' ★':''));}
   }
+  // 5) on-chain price levels: MVRV=1 (realized price), MVRV=0.75, Puell=0.5
+  if(V.chain&&/^BTC/.test(S.sym)){const z=ocNow(last);if(!z)loadOC();else{
+    add(z.p1,'#546e7a',2,2,`実現価格 MVRV1（今${z.mvrv.toFixed(2)}）`);
+    add(z.p075,'#546e7a',1,2,'MVRV0.75（過去の底 0.69〜0.88）');
+    add(z.pu05,'#8d6e63',1,2,`Puell0.5（今${z.puell.toFixed(2)}${z.hr?`・リボン${z.hr.toFixed(3)}`:''}）`);
+    if(Date.now()-OC.at>36e5)loadOC();}}
 }
 // ---------- analysis: confluence count / breakout + 2000R / fib / MTF cloud / BTC pair ----------
 const AN={lv:[],fib:[],bo:null,rb:null,rbKey:'',rbAt:0,rbBusy:false,pair:null};
@@ -463,6 +469,24 @@ function notifyLive(){if(!S.view.notify||!A.length||!AN.lv.length||Date.now()-la
   const sp=kindsAt(p,1),rs=kindsAt(p,-1);
   if(sp.length>=3)notify(S.sym+'cfS'+hr,`${S.sym} 支え${sp.length}種 ★`,sp.join('・'));
   if(rs.length>=3)notify(S.sym+'cfR'+hr,`${S.sym} 抵抗${rs.length}種 ★`,rs.join('・'));}
+// ---------- on-chain (BTC only): Coin Metrics community (daily, 1-2 days late) + mempool.space hashrate ----------
+// The realized price moves slowly, so live MVRV = live price / last realized price. Puell scales with price the same way.
+const OC={at:0,busy:false,rp:null,iss:null,avg:null,hr:null};
+async function loadOC(){
+  if(!/^BTC/.test(S.sym)||!S.view.chain||OC.busy||Date.now()-OC.at<36e5)return;OC.busy=true;
+  try{const st=new Date(Date.now()-400*864e5).toISOString().slice(0,10);
+    let u=`https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=PriceUSD,CapMVRVCur,IssTotUSD&frequency=1d&start_time=${st}&page_size=1000`,rows=[];
+    while(u){const j=await fetch(u).then(r=>r.json());rows=rows.concat(j.data||[]);u=j.next_page_url;}
+    rows=rows.filter(r=>r.CapMVRVCur&&r.IssTotUSD&&r.PriceUSD);if(rows.length<370)return;
+    const L=rows[rows.length-1];OC.rp=+L.PriceUSD/+L.CapMVRVCur;OC.day=L.time.slice(5,10);
+    const last365=rows.slice(-365).map(r=>+r.IssTotUSD);OC.avg=last365.reduce((a,b)=>a+b,0)/365;
+    const nat=rows.slice(-7).map(r=>+r.IssTotUSD/+r.PriceUSD);OC.iss=nat.reduce((a,b)=>a+b,0)/nat.length; // BTC issued per day
+    try{const h=await fetch('https://mempool.space/api/v1/mining/hashrate/3m').then(r=>r.json());const a=h.hashrates.map(x=>x.avgHashrate),m=n=>a.slice(-n).reduce((x,y)=>x+y,0)/n;
+      if(a.length>=60)OC.hr=m(30)/m(60);}catch(e){}
+    OC.at=Date.now();autoLines();
+  }catch(e){}finally{OC.busy=false;}
+}
+function ocNow(p){if(!OC.rp)return null;return{mvrv:p/OC.rp,puell:OC.iss*p/OC.avg,hr:OC.hr,p1:OC.rp,p075:OC.rp*0.75,pu05:0.5*OC.avg/OC.iss};}
 function mtfSrc(){if(HTF.key!==S.sym)return null;const r={'1h':1,'2h':1,'3h':1,'4h':2,'1d':3}[S.tf];
   if(r&&r<3&&HTF.d)return{B:HTF.d,name:'日足'};if(r===3&&HTF.w)return{B:HTF.w,name:'週足'};return null;}
 function idxAt(B,t){let a=0,b=B.length-1,k=-1;while(a<=b){const m=(a+b)>>1;if(B[m].t<=t){k=m;a=m+1;}else b=m-1;}return k;}
@@ -646,6 +670,7 @@ const VOPT=[['conf','線の重なりの数','価格の-0.5〜+2.5%にある線�
   ['fib','フィボ（大・中・小）','2本以上が0.5%以内で重なる所は★'],
   ['mtf','上位足の雲','4時間足以下は日足の雲、日足は週足の雲を青い点線で'],
   ['align','週・日・4時間の向きと1000R条件','週足EMA12の向きで売り買いを決め、日足短期線が反対の端（±40外）から折れたら「形」。4時間足はタイミングだけ。1000Rの3条件も'],
+  ['chain','オンチェーンの線（BTC）','実現価格（MVRV1）・MVRV0.75・Puell0.5の価格を線で。今の値は最新の価格で計算（元データは1〜2日遅れ）'],
   ['pair','RCIをBTC建てで表示','アルトのみ。ETH/BTCなどの強さを見る'],
   ['notify','通知（このページを開いている間）','iPhoneはホーム画面に追加したアプリから。画面を閉じると止まります'],
   ['lines','水平線（戻り高値・押し安値・固定線）','']];
