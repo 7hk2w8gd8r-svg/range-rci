@@ -70,7 +70,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="btns"><button id="pclose">閉じる</button><button id="pgo">表示</button></div>
 </div>
 <div id="cfg">
-  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.20</small></h3>
+  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.21</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f" style="display:none"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -83,7 +83,7 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <a href="./?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">レンジ足（RCIだけ）の版を開く</a>
 </div>
 
-<script src="lw.js?v=20"></script>
+<script src="lw.js?v=21"></script>
 <script>
 {
 const DEF={tf:'1d',by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
@@ -234,8 +234,9 @@ async function loadHTF(){
   }catch(e){}finally{HTF.busy=false;}
 }
 // Musigny's long-standing BTC lines (from his chart images, 2022-2024). Editable in settings.
-const MUSIGNY_BTC=[68995,64943,59582,52830,39577,35958,32937,28800,25198,19921];
-function fixedFor(sym){if(S.fix&&S.fix[sym])return S.fix[sym];return /^BTC/.test(sym)?MUSIGNY_BTC:[];}
+const MUSIGNY_BTC=[68995,64943,59582,53036,52830,48951,39577,32937,28800,25198,19921];
+const OLD_BTC='68995,64943,59582,52830,39577,35958,32937,28800,25198,19921';
+function fixedFor(sym){if(S.fix&&S.fix[sym]&&String(S.fix[sym])===OLD_BTC)delete S.fix[sym];if(S.fix&&S.fix[sym]&&S.fix[sym].length)return S.fix[sym];return /^BTC/.test(sym)?MUSIGNY_BTC:[];}
 function autoLines(){
   PL.forEach(l=>{try{cs.removePriceLine(l);}catch(e){}});PL=[];
   if(S.lines===false||A.length<30)return;
@@ -272,7 +273,7 @@ function autoLines(){
   for(const L of cand.filter(L=>L.p>last).sort(ord)){if(shown.filter(x=>x.p>last).length>=5)break;put(L,false);}
   for(const L of cand.filter(L=>L.p<last).sort(ord)){if(shown.filter(x=>x.p<last).length>=4)break;put(L,false);}
   // 3) fixed lines (his long-standing lines / your own) within ±25% of price
-  for(const p of fixedFor(S.sym)){if(Math.abs(p/last-1)>0.25||near(p))continue;add(p,'#2962ff',1,1,'固定 '+p.toLocaleString());shown.push({p,tf:'fix'});}
+  for(const p of fixedFor(S.sym)){if(near(p))continue;add(p,'#2962ff',1,1,'固定 '+p.toLocaleString());shown.push({p,tf:'fix'});}
 }
 function draw(keep){
   A=all();closes=A.map(b=>b.c);
