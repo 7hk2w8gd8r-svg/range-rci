@@ -17,7 +17,7 @@ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;-webkit-
 body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top)}
 #charts{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
 .pane{position:relative;min-height:0}
-#main>div:not(.lg){position:relative;z-index:0}
+#main>div:not(.lg):not(#jd){position:relative;z-index:0}
 #main{flex:63}#sub{flex:37;border-top:1px solid var(--line)}
 .lg{position:absolute;left:4px;top:2px;padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.7);z-index:3;pointer-events:none;font-variant-numeric:tabular-nums;font-size:13px;line-height:1.5}
 .lg .t{font-size:13px;font-weight:600}
@@ -49,11 +49,17 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
 .btns button{flex:1;height:44px;border-radius:10px;border:0;font-size:16px;font-weight:700}
 #ok{background:#2962ff;color:#fff}#cancel{background:var(--chip);color:var(--ink)}
 #clr{background:none;border:0;color:var(--mute);font-size:13px;margin-top:10px;padding:6px 0}
+#jd{position:absolute;left:4px;top:26px;z-index:3;pointer-events:none;background:rgba(255,255,255,.86);border-radius:6px;padding:2px 6px;font-size:11.5px;line-height:1.5;font-variant-numeric:tabular-nums;max-width:calc(100% - 80px)}
+#jd:empty{display:none}
+#jd .m{color:var(--mute)}
+.vrow{display:flex;align-items:center;gap:10px;min-height:42px;font-size:15px;border-bottom:1px solid #f0f3fa}
+.vrow input{width:22px!important;height:22px!important;flex:none;margin:0}
+.vrow small{color:var(--mute);display:block;font-size:12px}
 </style>
 </head>
 <body>
 <div id="charts">
-  <div class="pane" id="main"><canvas id="cloud" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2"></canvas><div class="lg" id="lgM"></div></div>
+  <div class="pane" id="main"><canvas id="cloud" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2"></canvas><div class="lg" id="lgM"></div><div id="jd"></div></div>
   <div class="pane" id="sub"><div class="lg" id="lgS"></div></div>
   <div id="load">読み込み中…</div>
 </div>
@@ -69,8 +75,14 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <div class="f" style="margin-top:12px"><span>その他</span><input id="psym" autocapitalize="characters" placeholder="例: ARBUSDT"></div>
   <div class="btns"><button id="pclose">閉じる</button><button id="pgo">表示</button></div>
 </div>
+<div id="vw" class="sheet">
+  <h3>表示</h3>
+  <div id="vlist"></div>
+  <div class="f" style="margin-top:10px"><span>ブレイクN日</span><input id="vN" type="number" inputmode="numeric" placeholder="55"></div>
+  <div class="btns"><button id="vclose" style="background:var(--chip);color:var(--ink)">閉じる</button></div>
+</div>
 <div id="cfg">
-  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.21</small></h3>
+  <h3>設定（時間足版） <small style="color:#787b86;font-weight:400">ver.22</small></h3>
   <div class="f"><span>銘柄</span><input id="sym" autocapitalize="characters" placeholder="BTCUSDT"></div>
   <div class="f" style="display:none"><span>値幅</span><input id="rng" type="number" inputmode="decimal" step="any"></div>
   <div class="f"><span>RCI期間</span><div class="rc"><input id="p1" type="number" inputmode="numeric"><input id="p2" type="number" inputmode="numeric"><input id="p3" type="number" inputmode="numeric"></div></div>
@@ -83,13 +95,15 @@ body{background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"Hiragin
   <a href="./?v=16" style="display:block;margin-top:8px;color:#2962ff;font-size:14px">レンジ足（RCIだけ）の版を開く</a>
 </div>
 
-<script src="lw.js?v=21"></script>
+<script src="lw.js?v=22"></script>
 <script>
 {
 const DEF={tf:'1d',by:{},yrs:4,sym:'BTCUSDT',rng:2000,p1:9,p2:26,p3:52,pre:[100,500,1000,2000,3000,5000,10000]};
 let S={...DEF};
 try{const j=JSON.parse(localStorage.getItem('tfRci1')||localStorage.getItem('rangeRci3')||'null');if(j){if(String(j.pre)==='100,500,1000,2000,3000,5000')j.pre=DEF.pre;S={...DEF,...j};}else{const o=JSON.parse(localStorage.getItem('rangeRci2')||'null');if(o)S={...DEF,sym:o.sym||DEF.sym,rng:o.rng||DEF.rng,pre:o.pre||DEF.pre};}}catch(e){}
 const save=()=>{try{localStorage.setItem('tfRci1',JSON.stringify(S));}catch(e){}};
+// display switches (ver.22). order = priority from the backtest: confluence > breakout > fib > MTF/BTC pair
+S.view={lines:S.lines!==false,conf:true,bo:true,fib:true,mtf:true,pair:false,N:55,...(S.view||{})};
 const $=id=>document.getElementById(id);
 const C1='#f23645',C2='#2962ff',C3='#089981';
 const loading=t=>{const l=$('load');if(t){l.textContent=t;l.classList.remove('hide');}else l.classList.add('hide');};
@@ -193,7 +207,22 @@ function cloud(){if(cloudReq)return;cloudReq=requestAnimationFrame(()=>requestAn
     g.fillStyle=(a0+a1)>=(b0+b1)?'rgba(67,160,71,.16)':'rgba(229,57,53,.16)';
     const ya0=y(a0),ya1=y(a1),yb0=y(b0),yb1=y(b1);if(ya0==null||ya1==null||yb0==null||yb1==null)continue;
     g.beginPath();g.moveTo(x0,ya0);g.lineTo(x1,ya1);g.lineTo(x1,yb1);g.lineTo(x0,yb0);g.closePath();g.fill();
-  }}));}
+  }
+  // higher-timeframe cloud (blue dashed band): daily cloud on 4h and below, weekly cloud on daily
+  const M=S.view.mtf?mtfSrc():null;
+  if(M){const segs=[];let sg=[];const y=v=>cs.priceToCoordinate(v);
+    for(let i=Math.max(0,Math.floor(r.from)-1);i<=Math.min(A.length-1,Math.ceil(r.to)+1);i++){
+      const k=idxAt(M.B,A[i].t),c=k>=0?cloudAt(M.B,k):null,x=ts.logicalToCoordinate(i);
+      const lo=c&&y(c[0]),hi=c&&y(c[1]);
+      if(c==null||x==null||lo==null||hi==null){if(sg.length)segs.push(sg);sg=[];continue;}
+      sg.push({x,lo,hi});}
+    if(sg.length)segs.push(sg);
+    g.fillStyle='rgba(41,98,255,.08)';g.strokeStyle='rgba(41,98,255,.6)';g.lineWidth=1;g.setLineDash([4,3]);
+    const path=(s,key)=>{g.beginPath();s.forEach((q,j)=>j?g.lineTo(q.x,q[key]):g.moveTo(q.x,q[key]));};
+    for(const s of segs){g.beginPath();s.forEach((q,j)=>j?g.lineTo(q.x,q.hi):g.moveTo(q.x,q.hi));for(let j=s.length-1;j>=0;j--)g.lineTo(s[j].x,s[j].lo);g.closePath();g.fill();
+      path(s,'hi');g.stroke();path(s,'lo');g.stroke();}
+    g.setLineDash([]);}
+  }));}
 mc.timeScale().subscribeVisibleLogicalRangeChange(cloud);new ResizeObserver(cloud).observe($('main'));
 // ---------- auto horizontal lines (Musigny style: pullback high / push low) ----------
 // 戻り高値 = the high where the leg that broke the previous low started.
@@ -201,7 +230,7 @@ mc.timeScale().subscribeVisibleLogicalRangeChange(cloud);new ResizeObserver(clou
 // Judged on CLOSED bars by close. Lines are kept for the whole history; once a line is
 // broken by a close it stays as the opposite role (割れた押し安値 -> 抵抗 / 抜けた戻り高値 -> 支持).
 let PL=[];
-const HTF={key:'',d:null,w:null,busy:false};
+const HTF={key:'',d:null,w:null,busy:false,at:0};
 function structLines(B,tf,closedN,K=2){
   // swing points = K-bar fractals (K=2; weekly uses K=4 for the major structure) (high/low not exceeded by the 2 bars on each side).
   // close below the latest swing low  -> 戻り高値 = highest high since that swing low (start of the down leg)
@@ -224,13 +253,13 @@ function structLines(B,tf,closedN,K=2){
   return{lines:out,trend,active};
 }
 async function loadHTF(){
-  if(!SRC||HTF.busy)return;const key=S.sym;if(HTF.key===key&&HTF.d&&HTF.w)return;
+  if(!SRC||HTF.busy)return;const key=S.sym;if(HTF.key===key&&HTF.d&&HTF.w&&Date.now()-HTF.at<36e5)return;
   HTF.busy=true;const my=gen;
   try{
     const get1=async(iv,max)=>{let kl=[];while(kl.length<max){const end=kl.length?kl[0][0]-1:Date.now();const k=await kl1000(SRC,iv,{end});if(!k.length)break;kl=k.concat(kl);if(k.length<990)break;}
       return kl.map(([t,o,h,l,c])=>({t,o,h,l,c}));};
     const w=await get1('1w',1000),d=await get1('1d',4000);
-    if(my!==gen)return;HTF.key=key;HTF.w=w;HTF.d=d;autoLines();
+    if(my!==gen)return;HTF.key=key;HTF.w=w;HTF.d=d;HTF.at=Date.now();computeAN();autoLines();legend();cloud();loadRB();
   }catch(e){}finally{HTF.busy=false;}
 }
 // Musigny's long-standing BTC lines (from his chart images, 2022-2024). Editable in settings.
@@ -239,15 +268,16 @@ const OLD_BTC='68995,64943,59582,52830,39577,35958,32937,28800,25198,19921';
 function fixedFor(sym){if(S.fix&&S.fix[sym]&&String(S.fix[sym])===OLD_BTC)delete S.fix[sym];if(S.fix&&S.fix[sym]&&S.fix[sym].length)return S.fix[sym];return /^BTC/.test(sym)?MUSIGNY_BTC:[];}
 function autoLines(){
   PL.forEach(l=>{try{cs.removePriceLine(l);}catch(e){}});PL=[];
-  if(S.lines===false||A.length<30)return;
-  const n=A.length,last=A[n-1].c;
+  if(A.length<30)return;
+  const V=S.view,n=A.length,last=A[n-1].c;
   const tfName={'1h':'1h','2h':'2h','3h':'3h','4h':'4h','1d':'日','1w':'週','1M':'月'};
   const rank={'1h':1,'2h':1,'3h':1,'4h':2,'1d':3,'1w':4,'1M':5};
   const sets=[{tf:S.tf,B:A,closed:n-1}];  // current timeframe: exclude the forming bar
+  if(HTF.key!==S.sym||Date.now()-HTF.at>36e5)loadHTF();
   if(HTF.key===S.sym){
     if(rank[S.tf]<3&&HTF.d)sets.push({tf:'1d',B:HTF.d,closed:HTF.d.length-1});
     if(rank[S.tf]<4&&HTF.w)sets.push({tf:'1w',B:HTF.w,closed:HTF.w.length-1});
-  }else loadHTF();
+  }
   let pool=[];const actives=[];
   for(const st of sets){const wk=st.tf==='1w'||st.tf==='1M',r=structLines(st.B,st.tf,st.closed,wk?4:2);
     // weekly: whole history. others: lines made within the last 300 bars; broken ones only if broken within 150 bars
@@ -265,6 +295,11 @@ function autoLines(){
   const put=(L,strong)=>{const x=near(L.p);if(x&&(rank[x.tf]||0)>=rank[L.tf])return;
     const r=role(L);let col=r==='抵抗'?'#f23645':'#089981';if(L.brokenAt>=0)col=r==='抵抗'?'#e57373':'#66bb6a';
     const l=add(L.p,col,W(L.tf)+(strong?1:0),L.brokenAt>=0?2:0,label(L)+(strong?' ★':'')+(pend(L)?' 確定待ち':''));shown.push({p:L.p,tf:L.tf,L,l});};
+  // breakout lines first (they are trade lines, not just reference)
+  if(V.bo&&AN.bo){const b=AN.bo,N=b.N;
+    add(b.hi,'#7b1fa2',1,2,`${N}日高値（終値で上抜け→買い）`);add(b.lo,'#7b1fa2',1,2,`${N}日安値（終値で下抜け→売り）`);
+    if(b.pos){add(b.exit,'#7b1fa2',2,0,`決済線 ${N>>1}日${b.pos.s>0?'安値':'高値'}`);add(b.pos.stop,'#7b1fa2',1,1,'初期損切り 2ATR');}}
+  if(V.lines){
   // 1) the active line of each timeframe (crossing it by a close ends the current trend)
   for(const r of actives){if(r.active.brokenAt<0)put(r.active,true);}
   // 2) nearest structural lines above / below, higher timeframes win ties
@@ -274,24 +309,134 @@ function autoLines(){
   for(const L of cand.filter(L=>L.p<last).sort(ord)){if(shown.filter(x=>x.p<last).length>=4)break;put(L,false);}
   // 3) fixed lines (his long-standing lines / your own) within ±25% of price
   for(const p of fixedFor(S.sym)){if(near(p))continue;add(p,'#2962ff',1,1,'固定 '+p.toLocaleString());shown.push({p,tf:'fix'});}
+  }
+  // 4) fib (big / medium / small); ★ where two tiers meet within 0.5%
+  if(V.fib&&AN.fib.length){
+    for(const f of AN.fib){if(f.n==='1年'||Math.abs(f.p/last-1)>0.2)continue;
+      const star=AN.fib.some(g=>g.n!==f.n&&Math.abs(g.p/f.p-1)<0.005);
+      add(f.p,'#c49000',star?2:1,1,`フィボ${f.n} ${f.r}`+(star?' ★':''));}
+  }
+}
+// ---------- analysis: confluence count / breakout + 2000R / fib / MTF cloud / BTC pair ----------
+const AN={lv:[],fib:[],bo:null,rb:null,rbKey:'',rbAt:0,rbBusy:false,pair:null};
+const emaArr=(a,n)=>{const k=2/(n+1),o=[a[0]];for(let i=1;i<a.length;i++)o[i]=a[i]*k+o[i-1]*(1-k);return o;};
+const midB=(B,i,n)=>{if(i<n-1)return null;let h=-Infinity,l=Infinity;for(let j=i-n+1;j<=i;j++){if(B[j].h>h)h=B[j].h;if(B[j].l<l)l=B[j].l;}return(h+l)/2;};
+// cloud under bar i = spans computed 26 bars earlier
+const cloudAt=(B,i)=>{const j=i-26;if(j<51)return null;const a=(midB(B,j,9)+midB(B,j,26))/2,b=midB(B,j,52);return[Math.min(a,b),Math.max(a,b)];};
+function swingsOf(B,n,K){const o=[];for(let i=K;i<n-K;i++){let hi=true,lo=true;for(let j=i-K;j<=i+K;j++){if(B[j].h>B[i].h)hi=false;if(B[j].l<B[i].l)lo=false;}if(hi)o.push({ci:i+K,p:B[i].h});if(lo)o.push({ci:i+K,p:B[i].l});}return o;}
+const FR=[0.236,0.382,0.5,0.618,0.786];
+function fibLevels(sym,d,w,nd){
+  const ath=Math.max(...w.map(b=>b.h)),tiers=[];
+  if(/^BTC/.test(sym)){[['大',3097],['中',15505],['小',48951]].forEach(([n,lo])=>{if(ath>lo*1.05)tiers.push({n,lo,hi:ath});});}
+  else tiers.push({n:'大',lo:Math.min(...w.map(b=>b.l)),hi:ath});
+  let h1=-Infinity,l1=Infinity;for(let j=Math.max(0,nd-366);j<nd;j++){h1=Math.max(h1,d[j].h);l1=Math.min(l1,d[j].l);}
+  tiers.push({n:'1年',lo:l1,hi:h1});
+  const out=[];for(const t of tiers){FR.forEach(r=>out.push({n:t.n,r,p:t.hi-(t.hi-t.lo)*r}));}
+  return out;
+}
+function computeAN(){
+  if(HTF.key!==S.sym||!HTF.d||!HTF.w)return;
+  const d=HTF.d,w=HTF.w,nd=d.length-1,nw=w.length-1;if(nd<80)return; // closed bars only
+  const i=nd-1,k=nw-1,lv=[];
+  const de=emaArr(d.slice(0,nd).map(b=>b.c),12);lv.push({t:'日足EMA12',p:de[i]});
+  if(k>=0){const we=emaArr(w.slice(0,nw).map(b=>b.c),12);lv.push({t:'週足EMA12',p:we[k]});}
+  const c1=cloudAt(d,i);if(c1)lv.push({t:'日足の雲',p:c1[0]},{t:'日足の雲',p:c1[1]});
+  const c2=k>=0?cloudAt(w,k):null;if(c2)lv.push({t:'週足の雲',p:c2[0]},{t:'週足の雲',p:c2[1]});
+  swingsOf(d,nd,3).filter(s=>s.ci<=i&&s.ci>=i-200).forEach(s=>lv.push({t:'日足スイング',p:s.p}));
+  swingsOf(w,nw,2).filter(s=>s.ci<=k&&s.ci>=k-214).forEach(s=>lv.push({t:'週足スイング',p:s.p}));
+  AN.fib=fibLevels(S.sym,d,w,nd);AN.fib.forEach(f=>lv.push({t:'フィボ',p:f.p}));
+  AN.lv=lv;AN.bo=simBO(d,nd,Math.max(10,S.view.N|0||55));
+}
+// range bars from hourly O-L-H-C (same as the backtest). 2000R ≈ 4% of price for BTC
+function buildRB(kl,pct){const bars=[],tm=[];let o=kl[0][4],hi=o,lo=o;
+  for(const [t,O,Hh,Ll,Cc] of kl){const seq=Cc>=O?[O,Ll,Hh,Cc]:[O,Hh,Ll,Cc];
+    for(const p of seq){let R=o*pct;hi=Math.max(hi,p);lo=Math.min(lo,p);
+      while(hi-lo>=R){o=p>=o?lo+R:hi-R;bars.push(o);tm.push(t+36e5);R=o*pct;hi=Math.max(o,p);lo=Math.min(o,p);}}}
+  return{tm,bars,r26:bars.map((v,i)=>rciAt(bars,i,26))};}
+function rbAt(time){const R=AN.rb;if(!R)return null;let a=0,b=R.tm.length-1,k=-1;while(a<=b){const m=(a+b)>>1;if(R.tm[m]<=time){k=m;a=m+1;}else b=m-1;}
+  if(k<3||R.r26[k]==null||R.r26[k-3]==null)return null;return{now:R.r26[k],d:R.r26[k]-R.r26[k-3]};}
+async function loadRB(){
+  if(!SRC||AN.rbBusy||!S.view.bo)return;const key=S.sym;if(AN.rbKey===key&&Date.now()-AN.rbAt<36e5)return;
+  AN.rbBusy=true;const my=gen;
+  try{let kl=[];for(let q=0;q<12;q++){const end=kl.length?kl[0][0]-1:Date.now();const k=await kl1000(SRC,'1h',{end});if(my!==gen)return;if(!k.length)break;kl=k.concat(kl);if(k.length<990)break;}
+    if(kl.length<500)return;AN.rb=buildRB(kl,0.04);AN.rbKey=key;AN.rbAt=Date.now();computeAN();autoLines();legend();
+  }catch(e){}finally{AN.rbBusy=false;}
+}
+// Donchian breakout on closed daily bars: close beyond N-day high/low -> enter next open,
+// stop 2xATR14, exit when close crosses the N/2-day opposite side. 2000R mid line must point the same way (when known).
+function simBO(d,nd,N){
+  const h2=N>>1,atr=[];let tw=[];
+  for(let i=0;i<=nd;i++){const b=d[i],pc=i?d[i-1].c:b.c;tw.push(Math.max(b.h-b.l,Math.abs(b.h-pc),Math.abs(b.l-pc)));if(tw.length>14)tw.shift();atr[i]=tw.reduce((a,x)=>a+x,0)/tw.length;}
+  const hiN=(i,n)=>{let m=-Infinity;for(let j=Math.max(0,i-n);j<i;j++)m=Math.max(m,d[j].h);return m;};
+  const loN=(i,n)=>{let m=Infinity;for(let j=Math.max(0,i-n);j<i;j++)m=Math.min(m,d[j].l);return m;};
+  let pos=null;const tr=[];
+  for(let i=N;i<nd;i++){const b=d[i];
+    if(pos&&i>=pos.ei){
+      if(pos.s>0?b.l<=pos.stop:b.h>=pos.stop){pos.x=pos.stop;tr.push(pos);pos=null;continue;}
+      if(pos.s>0?b.c<loN(i,h2):b.c>hiN(i,h2)){pos.x=b.c;tr.push(pos);pos=null;continue;}
+    }
+    if(pos)continue;
+    const up=b.c>hiN(i,N),dn=b.c<loN(i,N);if(!up&&!dn)continue;
+    const s=up?1:-1,f=rbAt(b.t+864e5);if(f&&f.d*s<=0)continue;
+    const e=d[i+1].o;pos={s,ei:i+1,t:d[i+1].t,e,stop:e-s*2*atr[i],f:!!f};
+  }
+  return{N,pos,hi:hiN(nd,N),lo:loN(nd,N),exit:pos?(pos.s>0?loN(nd,h2):hiN(nd,h2)):null,last:tr[tr.length-1]||null};
+}
+const md=ms=>{const x=new Date(ms);return`${x.getMonth()+1}/${x.getDate()}`;};
+function judge(){
+  const el=$('jd'),V=S.view;if(!el)return;
+  if(!(V.conf||V.bo||V.mtf)||!A.length){el.innerHTML='';return;}
+  if(HTF.key!==S.sym||!AN.lv.length){el.innerHTML='<span class="m">日足・週足を読み込み中…</span>';return;}
+  const p=A[A.length-1].c,out=[];
+  if(V.conf){
+    const kinds=s=>{const m=[];for(const L of AN.lv){const x=(p-L.p)/L.p*s;if(x>=-0.005&&x<=0.025&&!m.includes(L.t))m.push(L.t);}return m;};
+    const sp=kinds(1),rs=kinds(-1);
+    const f=(m,lab,col)=>`<b style="color:${col}">${lab}${m.length}種${m.length>=3?' ★':''}</b>${m.length?' <span class="m">'+m.join('・')+'</span>':''}`;
+    out.push(`<div>線の重なり ${f(sp,'支え','#089981')}　${f(rs,'抵抗','#f23645')}</div>`);
+  }
+  if(V.bo&&AN.bo){const b=AN.bo,r=rbAt(Date.now());
+    const ps=b.pos?`<b style="color:${b.pos.s>0?'#089981':'#f23645'}">${b.pos.s>0?'ロング':'ショート'}中</b> ${md(b.pos.t)}〜${fn(b.pos.e)}　決済線 <b>${fn(b.exit)}</b>`:'<b>ノーポジ</b>';
+    const rt=r?`2000R中期 ${r.now.toFixed(0)}${r.d>0?'↑ 買いのみ可':r.d<0?'↓ 売りのみ可':'→ 見送り'}`:(S.view.bo?'2000R 計算中…':'');
+    out.push(`<div>ブレイク${b.N} ${ps}</div><div class="m">高 ${fn(b.hi)} / 安 ${fn(b.lo)}　${rt}</div>`);
+  }
+  if(V.mtf){const M=mtfSrc();if(M){const k=M.B.length-1,c=cloudAt(M.B,k);if(c)out.push(`<div class="m">${M.name}の雲 ${fn(c[0])}〜${fn(c[1])}（価格は雲の${p>c[1]?'上':p<c[0]?'下':'中'}）</div>`);}}
+  el.innerHTML=out.join('');
+}
+function mtfSrc(){if(HTF.key!==S.sym)return null;const r={'1h':1,'2h':1,'3h':1,'4h':2,'1d':3}[S.tf];
+  if(r&&r<3&&HTF.d)return{B:HTF.d,name:'日足'};if(r===3&&HTF.w)return{B:HTF.w,name:'週足'};return null;}
+function idxAt(B,t){let a=0,b=B.length-1,k=-1;while(a<=b){const m=(a+b)>>1;if(B[m].t<=t){k=m;a=m+1;}else b=m-1;}return k;}
+// BTC pair: RCI of (symbol / BTC) on the same bars
+const pairOn=()=>S.view.pair&&!/^BTC/.test(S.sym)&&AN.pair&&AN.pair.key===S.sym+S.tf;
+function rciSrc(){if(!pairOn())return closes;const m=AN.pair.m;let lb=null;const o=new Array(A.length);
+  for(let i=0;i<A.length;i++){const b=m.get(A[i].t);if(b!=null)lb=b;o[i]=lb?A[i].c/lb:null;}
+  const f=o.findIndex(x=>x!=null);if(f<0)return closes;for(let i=0;i<f;i++)o[i]=o[f];return o;}
+async function loadPair(my){
+  if(!S.view.pair||/^BTC/.test(S.sym)||!A.length)return;const key=S.sym+S.tf;if(AN.pair&&AN.pair.key===key&&Date.now()-AN.pair.at<6e5)return;
+  try{const bs=await resolve('BTCUSDT'),iv=TF()[2],t0=A[0].t;let kl=[];
+    for(let q=0;q<12;q++){const end=kl.length?kl[0][0]-1:Date.now();const k=await kl1000(bs,iv,{end});if(my!==gen)return;if(!k.length)break;kl=k.concat(kl);if(k.length<990||kl[0][0]<=t0)break;}
+    const m=new Map();for(const [t,,,,c] of kl)m.set(bucket(t),c);
+    AN.pair={key,m,at:Date.now()};draw(true);
+  }catch(e){}
 }
 function draw(keep){
   A=all();closes=A.map(b=>b.c);
   const vr=keep?mc.timeScale().getVisibleLogicalRange():null;
   cs.setData(A.map((b,i)=>({time:i+1,open:b.o,high:b.h,low:b.l,close:b.c})));
-  [[r1,S.p1],[r2,S.p2],[r3,S.p3]].forEach(([s,n])=>s.setData(closes.map((v,i)=>{const r=rciAt(closes,i,n);return r==null?{time:i+1}:{time:i+1,value:r};})));
-  setInd();cloud();autoLines();
+  const rs=rciSrc();
+  [[r1,S.p1],[r2,S.p2],[r3,S.p3]].forEach(([s,n])=>s.setData(rs.map((v,i)=>{const r=rciAt(rs,i,n);return r==null?{time:i+1}:{time:i+1,value:r};})));
+  setInd();computeAN();cloud();autoLines();
   if(vr){const sh=A.length-shown;mc.timeScale().setVisibleLogicalRange({from:vr.from+sh,to:vr.to+sh});}
   shown=A.length;legend();
 }
 function live(){
   const grew=all().length!==shown;
   const now=Date.now();if(!grew&&now-lastDraw<200)return;lastDraw=now;
-  A=all();
+  A=all();for(let i=Math.max(0,shown-1);i<A.length;i++)closes[i]=A[i].c;
+  const rs=rciSrc();
   for(let i=Math.max(0,shown-1);i<A.length;i++){
-    const b=A[i];closes[i]=b.c;
+    const b=A[i];
     cs.update({time:i+1,open:b.o,high:b.h,low:b.l,close:b.c});
-    [[r1,S.p1],[r2,S.p2],[r3,S.p3]].forEach(([s,n])=>{const r=rciAt(closes,i,n);if(r!=null)s.update({time:i+1,value:r});});
+    [[r1,S.p1],[r2,S.p2],[r3,S.p3]].forEach(([s,n])=>{const r=rciAt(rs,i,n);if(r!=null)s.update({time:i+1,value:r});});
     updInd(i);
   }
   if(grew)autoLines();
@@ -307,10 +452,11 @@ function legend(){
     `<div class="m"><span style="color:#ff9800">EMA${EP} <b>${fn(ema[i])}</b></span>　<span style="color:#2962ff">転換 ${fn(tk(i))}</span>　<span style="color:#b71c1c">基準 ${fn(kj(i))}</span></div>`+
     `<div class="m"><span style="color:#43a047">先行A ${fn(i-IK.sh>=0?spA(i-IK.sh):null)}</span>　<span style="color:#e53935">先行B ${fn(i-IK.sh>=0?spB(i-IK.sh):null)}</span></div>`+
     `<div class="m">${fT(b.t)}　全${A.length.toLocaleString()}本（${new Date(A[0].t).getFullYear()}/${new Date(A[0].t).getMonth()+1}〜）</div>`:`<div class="t">${(STK.find(x=>x[0]+'USDT'===S.sym)||[0,S.sym.replace(/USDT$/,'')])[1]} <span class="m">${TF()[1]}</span></div>`;
-  const rv=n=>{const r=rciAt(closes,i,n);return r==null?'—':r.toFixed(1);};
-  $('lgS').innerHTML=`<span class="m">RCI3lines ${S.p1} ${S.p2} ${S.p3}</span>　<b style="color:${C1}">${rv(S.p1)}</b>　<b style="color:${C2}">${rv(S.p2)}</b>　<b style="color:${C3}">${rv(S.p3)}</b>`;
+  const rs=rciSrc(),rv=n=>{const r=rciAt(rs,i,n);return r==null?'—':r.toFixed(1);};
+  judge();
+  $('lgS').innerHTML=`<span class="m">${pairOn()?'<b style="color:#c49000">BTC建て</b> ':''}RCI3lines ${S.p1} ${S.p2} ${S.p3}</span>　<b style="color:${C1}">${rv(S.p1)}</b>　<b style="color:${C2}">${rv(S.p2)}</b>　<b style="color:${C3}">${rv(S.p3)}</b>`;
 }
-const onMove=p=>{hover=p&&p.time?p.time-1:null;legend();cloud();};
+const onMove=p=>{hover=p&&p.time?p.time-1:null;$('jd').style.visibility=hover!=null?'hidden':'';legend();cloud();};
 mc.subscribeCrosshairMove(onMove);sc.subscribeCrosshairMove(onMove);
 
 // ---------- storage (past data cache) ----------
@@ -371,7 +517,7 @@ async function start(){
     setCandles(kl);
     if(!all().length)throw new Error('データがありません');
     cs.applyOptions({priceFormat:{type:'price',precision:D,minMove:1/10**D}});
-    draw(false);applySpan();loading('');
+    draw(false);applySpan();loading('');loadPair(my);
     connect(my,Date.now());
   }catch(e){if(my===gen)loading('データを取得できませんでした（'+(e&&e.message||e)+'）。画面をタップすると再試行します。');}
 }
@@ -415,7 +561,7 @@ function zoom(f){
   mc.timeScale().setVisibleLogicalRange({from:A.length+IK.sh+2-w,to:A.length+IK.sh+2});
 }
 function applySpan(){if(!A.length)return;mc.priceScale('right').applyOptions({autoScale:true});const w=Math.max(40,Math.round($('main').clientWidth/6));mc.timeScale().setVisibleLogicalRange({from:A.length-w,to:A.length+IK.sh+2});}
-[['水平線',function(){S.lines=S.lines===false;save();autoLines();this.classList.toggle('on',S.lines!==false);}],['－ 縮小',()=>zoom(2)],['＋ 拡大',()=>zoom(.5)],['最新へ',applySpan],['全体',()=>{mc.priceScale('right').applyOptions({autoScale:true});mc.timeScale().fitContent();}]].forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;if(l==='水平線'&&S.lines!==false)b.classList.add('on');$('spans').appendChild(b);});
+[['表示',openView],['－ 縮小',()=>zoom(2)],['＋ 拡大',()=>zoom(.5)],['最新へ',applySpan],['全体',()=>{mc.priceScale('right').applyOptions({autoScale:true});mc.timeScale().fitContent();}]].forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;if(l==='表示')b.classList.add('on');$('spans').appendChild(b);});
 
 function chips(){
   const c=$('chips');c.innerHTML='';
@@ -432,6 +578,21 @@ $('ok').onclick=()=>{
   S.fix=S.fix||{};S.fix[S.sym]=$('fix').value.split(/[,、\s]+/).map(Number).filter(v=>v>0);
   S.by[S.sym]={rng:S.rng,pre:S.pre};save();chips();$('cfg').classList.remove('open');start();
 };
+const VOPT=[['conf','線の重なりの数','価格の-0.5〜+2.5%にある線の種類（日足/週足EMA12・雲・スイング・フィボ）。3種以上が★'],
+  ['bo','ブレイクアウトの線と2000R判定','N日高値・安値、N/2日の決済線、2000R（4%）中期線の向き'],
+  ['fib','フィボ（大・中・小）','2本以上が0.5%以内で重なる所は★'],
+  ['mtf','上位足の雲','4時間足以下は日足の雲、日足は週足の雲を青い点線で'],
+  ['pair','RCIをBTC建てで表示','アルトのみ。ETH/BTCなどの強さを見る'],
+  ['lines','水平線（戻り高値・押し安値・固定線）','']];
+function openView(){const l=$('vlist');l.innerHTML='';
+  VOPT.forEach(([k,t,sub])=>{const r=document.createElement('label');r.className='vrow';
+    r.innerHTML=`<input type="checkbox" ${S.view[k]?'checked':''}><div>${t}${sub?`<small>${sub}</small>`:''}</div>`;
+    r.querySelector('input').onchange=e=>{S.view[k]=e.target.checked;if(k==='lines')S.lines=S.view.lines;save();
+      if(k==='bo')loadRB();if(k==='pair'){if(S.view.pair)loadPair(gen);draw(true);}else{autoLines();legend();cloud();}};
+    l.appendChild(r);});
+  $('vN').value=S.view.N;$('vw').classList.add('open');}
+$('vN').onchange=()=>{const v=parseInt($('vN').value);if(v>=10&&v<=200){S.view.N=v;save();computeAN();autoLines();legend();}};
+$('vclose').onclick=()=>$('vw').classList.remove('open');
 $('clr').onclick=async()=>{await dclear();$('cfg').classList.remove('open');start();};
 chips();start();
 }
