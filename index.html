@@ -172,9 +172,9 @@ function legend(){
   if(!A.length)return;const i=hover!=null&&hover>=0&&hover<A.length?hover:A.length-1,b=A[i],last=A[A.length-1].c;
   const ch=dayOpen?(last/dayOpen-1)*100:0,col=ch>=0?'var(--up)':'var(--dn)',bc=b.c>=b.o?'var(--up)':'var(--dn)';
   const hv=hover!=null&&hover>=0&&hover<A.length;
-  $('lgM').innerHTML=hv?`<div class="t">${(STK.find(x=>x[0]+'USDT'===S.sym)||[0,S.sym])[1]} · ${S.rng}R <span style="color:${col}">${fn(last)} ${dayOpen?(ch>=0?'+':'')+ch.toFixed(2)+'%':''}</span></div>`+
+  $('lgM').innerHTML=hv?`<div class="t">${(NM().find(x=>x[0]+'USDT'===S.sym)||[0,S.sym])[1]} · ${S.rng}R <span style="color:${col}">${fn(last)} ${dayOpen?(ch>=0?'+':'')+ch.toFixed(2)+'%':''}</span></div>`+
     `<div class="m">始<b style="color:${bc}">${fn(b.o)}</b> 高<b style="color:${bc}">${fn(b.h)}</b> 安<b style="color:${bc}">${fn(b.l)}</b> 終<b style="color:${bc}">${fn(b.c)}</b></div>`+
-    `<div class="m">${fT(b.t)}　全${A.length.toLocaleString()}本（${new Date(A[0].t).getFullYear()}/${new Date(A[0].t).getMonth()+1}〜）</div>`:`<div class="t">${(STK.find(x=>x[0]+'USDT'===S.sym)||[0,S.sym.replace(/USDT$/,'')])[1]}</div>`;
+    `<div class="m">${fT(b.t)}　全${A.length.toLocaleString()}本（${new Date(A[0].t).getFullYear()}/${new Date(A[0].t).getMonth()+1}〜）</div>`:`<div class="t">${(NM().find(x=>x[0]+'USDT'===S.sym)||[0,S.sym.replace(/USDT$/,'')])[1]}</div>`;
   const rv=n=>{const r=rciAt(closes,i,n);return r==null?'—':r.toFixed(1);};
   $('lgS').innerHTML=`<span class="m">RCI3lines ${S.p1} ${S.p2} ${S.p3}</span>　<b style="color:${C1}">${rv(S.p1)}</b>　<b style="color:${C2}">${rv(S.p2)}</b>　<b style="color:${C3}">${rv(S.p3)}</b>`;
 }
@@ -204,6 +204,7 @@ async function resolve(sym){
     async()=>{await getU(`${FAPI}/fapi/v1/ticker/price?symbol=${sym}`);return{t:'fut',s:sym};},
     async()=>{const c='xyz:'+base,k=await hl({type:'candleSnapshot',req:{coin:c,interval:'1h',startTime:Date.now()-864e5,endTime:Date.now()}});if(!k.length)throw 0;return{t:'hl',s:c};},
     async()=>{const c=base,k=await hl({type:'candleSnapshot',req:{coin:c,interval:'1h',startTime:Date.now()-864e5,endTime:Date.now()}});if(!k.length)throw 0;return{t:'hl',s:c};}];
+  if(IDX.some(x=>x[0]===base))tries.unshift(tries.splice(2,1)[0]);
   for(const f of tries){try{const r=await f();S.src[sym]=r;save();return r;}catch(e){}}
   throw new Error(sym+' が見つかりません');
 }
@@ -281,8 +282,10 @@ let hid=0;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>30000)start();});
 
 // ---------- UI ----------
-const SYMS=['BTC','ETH','SOL','XRP','HYPE','ZEC','BNB','DOGE','ADA','AVAX','LINK','SUI','TRX','LTC','DOT','TON','PEPE','SHIB'];
+const SYMS=['BTC','ETH','SOL','XRP','HYPE','ZEC','BNB'];
 const STK=[['NVDA','NVIDIA'],['SNDK','サンディスク'],['SKHY','SKハイニックス'],['KIOXIA','キオクシア']];
+const IDX=[['SOXL','SOXL'],['SP500','S&P500'],['XYZ100','ナスダック100'],['JP225','日経225'],['GOLD','金'],['SILVER','銀'],['CL','WTI原油'],['DXY','ドル指数'],['JPY','ドル円'],['TLT','米長期債TLT'],['VIX','VIX']];
+const NM=()=>STK.concat(IDX);
 function switchSym(sym){
   sym=sym.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!sym)return;if(!/USDT$|USDC$|BTC$|JPY$|FDUSD$/.test(sym))sym+='USDT';
   S.by[S.sym]={rng:S.rng,pre:S.pre};S.sym=sym;
@@ -294,6 +297,8 @@ function openPick(){
   SYMS.forEach(b=>{const x=document.createElement('button');x.textContent=b;if(S.sym===b+'USDT')x.className='on';x.onclick=()=>switchSym(b+'USDT');l.appendChild(x);});
   const h=document.createElement('div');h.textContent='株（無期限先物の価格）';h.style.cssText='grid-column:1/-1;color:#787b86;font-size:12px;margin-top:6px';l.appendChild(h);
   STK.forEach(([b,n])=>{const x=document.createElement('button');x.textContent=n;x.style.fontSize='13px';if(S.sym===b+'USDT')x.className='on';x.onclick=()=>switchSym(b+'USDT');l.appendChild(x);});
+  const h2=document.createElement('div');h2.textContent='指数・ETF・商品（無期限先物の価格）';h2.style.cssText='grid-column:1/-1;color:#787b86;font-size:12px;margin-top:6px';l.appendChild(h2);
+  IDX.forEach(([b,n])=>{const x=document.createElement('button');x.textContent=n;x.style.fontSize='13px';if(S.sym===b+'USDT')x.className='on';x.onclick=()=>switchSym(b+'USDT');l.appendChild(x);});
   $('psym').value='';$('pick').classList.add('open');
 }
 $('pclose').onclick=()=>$('pick').classList.remove('open');
